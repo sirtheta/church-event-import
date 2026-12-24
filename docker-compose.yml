@@ -1,0 +1,47 @@
+# Lokales Test-WordPress, nur auf diesem PC erreichbar: http://localhost:8089
+# Theme und Core-Plugin müssen entpackt in .local/ liegen (siehe README.md).
+name: cei-test
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: local-test
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes: [db:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      retries: 40
+  wordpress:
+    image: wordpress:latest
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["127.0.0.1:8089:80"]
+    environment: &wpenv
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: local-test
+      WORDPRESS_DEBUG: "1"
+      WORDPRESS_CONFIG_EXTRA: |
+        define( 'WP_DEBUG_LOG', true );
+        define( 'WP_DEBUG_DISPLAY', false );
+    volumes: &wpvol
+      - wp:/var/www/html
+      - ./church-event-import:/var/www/html/wp-content/plugins/church-event-import
+      - ./.local/themes/AdoreChurch:/var/www/html/wp-content/themes/AdoreChurch
+      - ./.local/plugins/adorechurch-core:/var/www/html/wp-content/plugins/adorechurch-core
+      - ./tests:/tests:ro
+      - ../GenerateEventXML/Logic/GenerateXML.cs:/fixtures/GenerateXML.cs:ro
+  cli:
+    image: wordpress:cli
+    profiles: [tools]
+    user: "33:33"
+    depends_on: { db: { condition: service_healthy } }
+    environment: *wpenv
+    volumes: *wpvol
+    entrypoint: ["wp", "--path=/var/www/html"]
+volumes:
+  db:
+  wp:

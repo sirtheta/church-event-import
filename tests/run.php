@@ -135,6 +135,10 @@ test('leerer Kalender mit BOM ist gueltig', function () {
     same([], parse("\xEF\xBB\xBF" . ics())['events']);
 });
 
+test('liest Dateien in Windows-Kodierung', function () {
+    same('Gebet für Zürich', one("UID:a\nSUMMARY:Gebet f\xFCr Z\xFCrich" . TIMES)['title']);
+});
+
 /* ---------- Filter ---------- */
 function ev(array $o = []): array {
     return $o + ['uid' => 'u1', 'title' => 'GD Berg', 'description' => 'WEB', 'start' => '2027-01-03 09:30',

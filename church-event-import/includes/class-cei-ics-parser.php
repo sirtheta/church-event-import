@@ -41,6 +41,10 @@ class CEI_Ics_Parser {
 
 		// Fortsetzungszeilen beginnen mit Leerzeichen oder Tabulator.
 		$ics = preg_replace( '/\r?\n[ \t]/', '', $ics );
+		if ( ! preg_match( '//u', $ics ) ) {
+			// Ältere Programme speichern in Windows-Kodierung statt UTF-8.
+			$ics = (string) iconv( 'Windows-1252', 'UTF-8//IGNORE', $ics );
+		}
 		foreach ( preg_split( '/\r?\n/', $ics ) as $line ) {
 			$upper = strtoupper( rtrim( $line ) );
 			if ( null === $props ) {

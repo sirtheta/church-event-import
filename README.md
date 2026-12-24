@@ -1,0 +1,56 @@
+# Veranstaltungs-Import für WordPress
+
+Lädt Termine aus einem Nextcloud-Kalender (oder einer ICS-Datei) und legt sie nach
+einer Vorschau als Veranstaltungen des Themes **Adore Church** an. Ersetzt den Weg
+über die Desktop-App, das ZIP und WP All Import.
+
+Voraussetzungen: WordPress ab 6.0, PHP ab 7.4, Theme Adore Church mit aktivem Plugin `adorechurch-core`
+(die dem Theme 3.9.6 beiliegende Version braucht selbst WordPress ab 6.5).
+
+## Einrichten
+
+1. In WordPress unter *Plugins → Installieren → Plugin hochladen* die Datei
+   `church-event-import.zip` wählen, installieren und aktivieren.
+2. In Nextcloud beim Kalender *Teilen* wählen und den öffentlichen Link kopieren.
+3. In WordPress unter *Termin-Import → Einstellungen* den Link einfügen und speichern.
+4. Unter *Einstellungen → Allgemein* prüfen, ob die Zeitzone stimmt (z. B. Zürich).
+
+Wer den Nextcloud-Link kennt, kann den **ganzen** geteilten Kalender lesen, auch
+Termine ohne Schlüsselwort. Für interne Termine besser einen eigenen Kalender führen.
+
+## Benutzen
+
+1. *Termin-Import* öffnen, Startdatum wählen, *Termine laden*.
+2. Termine auswählen und Titel, Text, Zeiten, Ort und Kategorie anpassen.
+3. *Übernehmen und veröffentlichen* oder *Übernehmen, Neue als Entwurf*.
+
+Geladen werden Termine, deren Beschreibung mit dem Schlüsselwort (`WEB`) beginnt.
+
+| Status | Auswahl bewirkt |
+|---|---|
+| Neu | Veranstaltung anlegen |
+| Geändert | Titel und Zeiten aktualisieren, alles andere bleibt |
+| Unverändert | nichts zu tun |
+| Vermutlich vorhanden | mit der früher importierten Veranstaltung verknüpfen oder neu anlegen |
+| Nicht mehr im Kalender | in den Papierkorb legen |
+
+Serientermine werden nur gemeldet, nicht importiert. Ganztägige Termine laufen von 00:00 bis 23:59.
+
+## Entwickeln
+
+```
+php tests/run.php                  # Kalender-Logik, ohne WordPress
+python build.py                    # erstellt dist/church-event-import.zip
+```
+
+Test-WordPress mit Theme: `adorechurch.zip` nach `.local/themes/` und
+`adorechurch-core.zip` (im Theme unter `framework/tgm/plugins/`) nach `.local/plugins/`
+entpacken. Diese Dateien sind lizenzpflichtig und gehören nicht ins Repository.
+
+```
+docker compose up -d
+docker compose run --rm cli core install --url=http://localhost:8089 --title=Test --admin_user=admin --admin_password=local-test --admin_email=admin@example.test --skip-email
+docker compose run --rm cli theme activate AdoreChurch
+docker compose run --rm cli plugin activate adorechurch-core church-event-import
+docker compose run --rm cli eval-file /tests/integration.php
+```
