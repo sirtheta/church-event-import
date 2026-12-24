@@ -8,12 +8,17 @@ class CEI_Admin {
 	const SETTINGS   = 'cei-settings';
 	const CAPABILITY = 'edit_others_posts';
 
+	/** Mehr Zeilen überfordern Browser und Speicher. */
+	const MAX_ROWS = 2000;
+
 	const STATUS_LABELS = array(
 		'new'       => 'Neu',
 		'changed'   => 'Geändert',
 		'unchanged' => 'Unverändert',
 		'suspected' => 'Vermutlich vorhanden',
 		'removed'   => 'Nicht mehr im Kalender',
+		'elsewhere' => 'Nicht in diesem Kalender',
+		'series'    => 'Jetzt Serientermin',
 	);
 
 	public static function register() {
@@ -63,11 +68,33 @@ class CEI_Admin {
 				),
 			);
 		} else {
-			$results = CEI_Importer::run( $rows, $status, $source );
+			ignore_user_abort( true );
+			$saved = 0;
+			$save  = function ( array $results ) use ( $rows, $source, &$saved ) {
+				// Zwischenstand höchstens einmal pro Sekunde, damit nach einem Abbruch ein Bericht bleibt.
+				if ( time() > $saved ) {
+					$saved = time();
+					self::save_results( $results, count( $rows ), $source );
+				}
+			};
+			$save( array() );
+			$results = CEI_Importer::run( $rows, $status, $source, $save );
 		}
-		set_transient( self::results_key(), $results, 10 * MINUTE_IN_SECONDS );
+		self::save_results( $results, count( $results ), $source );
 		wp_safe_redirect( admin_url( 'admin.php?page=' . self::PAGE . '&done=1' ) );
 		exit;
+	}
+
+	private static function save_results( array $results, int $total, string $source ) {
+		set_transient(
+			self::results_key(),
+			array(
+				'entries' => $results,
+				'total'   => $total,
+				'source'  => $source,
+			),
+			10 * MINUTE_IN_SECONDS
+		);
 	}
 
 	private static function results_key(): string {
@@ -83,7 +110,10 @@ class CEI_Admin {
 		$preview  = null;
 		$error    = '';
 
-		if ( isset( $_POST['cei_load'] ) ) {
+		if ( ! $_POST && isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] ) {
+			// PHP verwirft das ganze Formular, wenn es grösser als post_max_size ist.
+			$error = CEI_Calendar_Source::too_large_message();
+		} elseif ( isset( $_POST['cei_load'] ) ) {
 			check_admin_referer( 'cei_load' );
 			$input = isset( $_POST['from'] ) && is_string( $_POST['from'] ) ? sanitize_text_field( wp_unslash( $_POST['from'] ) ) : '';
 			$date  = DateTime::createFromFormat( '!Y-m-d', $input );
@@ -108,8 +138,8 @@ class CEI_Admin {
 		echo '<noscript>';
 		self::notice( 'error', 'Diese Seite benötigt JavaScript.' );
 		echo '</noscript>';
-		if ( isset( $_GET['done'] ) && ! $preview && ! $error ) {
-			self::render_results();
+		if ( ! $preview && ! $error ) {
+			$preview = self::render_results();
 		}
 		if ( $error ) {
 			self::notice( 'error', $error . ' Es wurde nichts verändert.' );
@@ -132,9 +162,14 @@ class CEI_Admin {
 		}
 		$parsed   = ( new CEI_Ics_Parser( wp_timezone() ) )->parse( $ics );
 		$filtered = CEI_Event_Filter::apply( $parsed['events'], $settings['keyword'], $from, $settings['replacements'] );
+		if ( count( $filtered['events'] ) > self::MAX_ROWS ) {
+			throw new CEI_Exception( sprintf( 'Der Kalender enthält mehr als %d passende Termine. Bitte ein späteres Startdatum wählen.', self::MAX_ROWS ) );
+		}
+		// Termine mit unlesbarem Beginn stehen noch im Kalender und gelten nicht als gelöscht.
+		$filtered['uids'] = array_merge( $filtered['uids'], $parsed['unreadable'] );
 
 		return array(
-			'rows'     => CEI_Matcher::match( $filtered['events'], CEI_Event_Store::get_existing( $from ), $filtered['uids'], $from, $source ),
+			'rows'     => CEI_Matcher::match( $filtered, CEI_Event_Store::get_existing( $from ), $from, $source ),
 			'warnings' => $parsed['warnings'],
 			'series'   => $filtered['series'],
 			'source'   => null === $source ? 'file' : $source,
@@ -177,18 +212,21 @@ class CEI_Admin {
 	private static function render_table( $preview, array $settings ) {
 		$rows = $preview ? $preview['rows'] : array();
 		if ( $preview ) {
-			foreach ( $preview['warnings'] as $warning ) {
+			foreach ( array_slice( $preview['warnings'], 0, 20 ) as $warning ) {
 				self::notice( 'warning', $warning );
 			}
+			if ( count( $preview['warnings'] ) > 20 ) {
+				self::notice( 'warning', sprintf( 'Dazu kommen %d weitere Hinweise dieser Art.', count( $preview['warnings'] ) - 20 ) );
+			}
 			if ( $preview['series'] ) {
-				self::notice( 'warning', 'Serientermine werden nicht importiert. Bitte bei Bedarf von Hand erfassen: ' . implode( ', ', $preview['series'] ) );
+				self::notice( 'warning', 'Serientermine werden nicht importiert. Bitte bei Bedarf von Hand erfassen: ' . implode( ', ', array_slice( $preview['series'], 0, 50 ) ) . ( count( $preview['series'] ) > 50 ? ' …' : '' ) );
 			}
 			if ( ! $rows ) {
 				self::notice( 'info', sprintf( 'Keine Termine gefunden, deren Beschreibung mit «%s» beginnt.', $settings['keyword'] ) );
 			}
 		}
 		?>
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="cei-import-form">
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="cei-import-form" data-token="<?php echo esc_attr( wp_generate_uuid4() ); ?>">
 			<?php wp_nonce_field( 'cei_import' ); ?>
 			<input type="hidden" name="action" value="cei_import">
 			<input type="hidden" name="source" value="<?php echo esc_attr( $preview ? $preview['source'] : 'file' ); ?>">
@@ -232,8 +270,11 @@ class CEI_Admin {
 					'raw_title' => '',
 					'start'     => "$today 09:30",
 					'end'       => "$today 12:00",
+					'raw_start' => "$today 09:30",
+					'raw_end'   => "$today 12:00",
 					'post_id'   => 0,
 					'old'       => null,
+					'current'   => null,
 				),
 				$settings
 			);
@@ -249,6 +290,8 @@ class CEI_Admin {
 			'changed'   => 'update',
 			'suspected' => 'link',
 			'removed'   => 'trash',
+			'elsewhere' => 'trash',
+			'series'    => '',
 			'unchanged' => '',
 		);
 		$editable = in_array( $status, array( 'new', 'changed', 'suspected' ), true );
@@ -258,17 +301,24 @@ class CEI_Admin {
 			'uid'     => $row['uid'],
 			'post_id' => $row['post_id'],
 			'action'  => $actions[ $status ],
+			'origin'  => $status,
 			'cal'     => array(
 				'title' => $row['raw_title'],
-				'start' => $row['start'],
-				'end'   => $row['end'],
+				'start' => $row['raw_start'],
+				'end'   => $row['raw_end'],
 			),
 		);
+		if ( ! empty( $row['key'] ) ) {
+			$data['key'] = $row['key'];
+		}
+		// Nach einem Fehler sind die Zeilen wieder angewählt, ausser es geht um eine Löschung.
+		$checked = ( 'new' === $status && empty( $row['conflict'] ) ) || ( ! empty( $row['retry'] ) && 'trash' !== $actions[ $status ] );
+		$current = $row['current'];
 		?>
 		<tr class="cei-row cei-<?php echo esc_attr( $status ); ?>" data-row="<?php echo esc_attr( wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) ); ?>">
 			<th scope="row" class="check-column">
-				<?php if ( 'unchanged' !== $status ) : ?>
-					<input type="checkbox" class="cei-select" <?php checked( 'new' === $status ); ?> aria-label="<?php echo esc_attr( "Auswählen: $name" ); ?>">
+				<?php if ( '' !== $actions[ $status ] ) : ?>
+					<input type="checkbox" class="cei-select" <?php checked( $checked ); ?> aria-label="<?php echo esc_attr( "Auswählen: $name" ); ?>">
 				<?php endif; ?>
 			</th>
 			<td>
@@ -278,8 +328,15 @@ class CEI_Admin {
 						<option value="link">Verknüpfen</option>
 						<option value="create">Als neu anlegen</option>
 					</select>
+					<?php if ( $current && $current['end'] !== $row['raw_end'] ) : ?>
+						<small>Das Ende weicht ab. Verknüpfen ändert die Zeiten nicht, danach erscheint der Termin als «Geändert».</small>
+					<?php endif; ?>
 				<?php elseif ( 'removed' === $status ) : ?>
 					<small>Auswahl legt die Veranstaltung in den Papierkorb.</small>
+				<?php elseif ( 'elsewhere' === $status ) : ?>
+					<small>Über einen anderen Link oder eine Datei importiert. Auswahl legt die Veranstaltung in den Papierkorb.</small>
+				<?php elseif ( 'series' === $status ) : ?>
+					<small>Im Kalender ist daraus eine Serie geworden. Bitte die Veranstaltung von Hand prüfen.</small>
 				<?php elseif ( 'changed' === $status ) : ?>
 					<small>Auswahl aktualisiert Titel und Zeiten.</small>
 				<?php endif; ?>
@@ -290,18 +347,21 @@ class CEI_Admin {
 			<?php if ( $editable ) : ?>
 				<td>
 					<input type="text" data-field="title" value="<?php echo esc_attr( $row['title'] ); ?>" aria-label="Titel" placeholder="Titel">
-					<?php if ( 'changed' === $status && $row['old']['title'] !== $row['raw_title'] ) : ?>
-						<small>Bisher im Kalender: <?php echo esc_html( $row['old']['title'] ); ?></small>
+					<?php if ( $current && $current['title'] !== $row['title'] ) : ?>
+						<small>In WordPress: <?php echo esc_html( $current['title'] ); ?></small>
 					<?php endif; ?>
 					<?php if ( $with_all ) : ?>
-						<textarea data-field="content" rows="2" aria-label="Text" placeholder="Text (optional)"></textarea>
+						<textarea data-field="content" rows="2" aria-label="Text" placeholder="Text (optional)"><?php echo esc_textarea( isset( $row['content'] ) ? $row['content'] : '' ); ?></textarea>
 					<?php endif; ?>
 				</td>
 				<td>
 					<?php foreach ( array( 'start' => 'Beginn', 'end' => 'Ende' ) as $field => $label ) : ?>
 						<input type="datetime-local" data-field="<?php echo esc_attr( $field ); ?>" value="<?php echo esc_attr( str_replace( ' ', 'T', $row[ $field ] ) ); ?>" aria-label="<?php echo esc_attr( $label ); ?>">
-						<?php if ( 'changed' === $status && $row['old'][ $field ] !== $row[ $field ] ) : ?>
-							<small>Bisher: <?php echo esc_html( self::format_date( $row['old'][ $field ] ) ); ?></small>
+						<?php if ( $current && $current[ $field ] !== $row[ $field ] ) : ?>
+							<small>In WordPress: <?php echo esc_html( self::format_date( $current[ $field ] ) ); ?></small>
+						<?php endif; ?>
+						<?php if ( 'changed' === $status && $row[ "raw_$field" ] !== $row[ $field ] ) : ?>
+							<small>Im Kalender: <?php echo esc_html( self::format_date( $row[ "raw_$field" ] ) ); ?></small>
 						<?php endif; ?>
 					<?php endforeach; ?>
 				</td>
@@ -311,8 +371,8 @@ class CEI_Admin {
 			<?php endif; ?>
 			<td>
 				<?php if ( $with_all ) : ?>
-					<?php self::select( 'location', 'Ort', $settings['locations'] ); ?>
-					<?php self::select( 'category', 'Kategorie', $settings['categories'] ); ?>
+					<?php self::select( 'location', 'Ort', $settings['locations'], isset( $row['location'] ) ? $row['location'] : '' ); ?>
+					<?php self::select( 'category', 'Kategorie', $settings['categories'], isset( $row['category'] ) ? $row['category'] : '' ); ?>
 				<?php else : ?>
 					<small>bleibt wie in WordPress</small>
 				<?php endif; ?>
@@ -321,25 +381,37 @@ class CEI_Admin {
 		<?php
 	}
 
-	private static function select( string $field, string $label, array $options ) {
+	private static function select( string $field, string $label, array $options, string $selected ) {
 		printf( '<select data-field="%s" aria-label="%s">', esc_attr( $field ), esc_attr( $label ) );
 		foreach ( $options as $option ) {
-			printf( '<option value="%1$s">%1$s</option>', esc_attr( $option ) );
+			printf( '<option value="%1$s"%2$s>%1$s</option>', esc_attr( $option ), selected( $option, $selected, false ) );
 		}
 		echo '</select>';
 	}
 
 	private static function format_date( string $value ): string {
+		if ( ! CEI_Importer::is_date( $value ) ) {
+			return '' !== $value ? $value : '(leer)';
+		}
 		$date = DateTime::createFromFormat( '!Y-m-d H:i', $value );
-		return $date ? $date->format( 'd.m.Y H:i' ) : $value;
+		return $date->format( 'd.m.Y H:i' );
 	}
 
+	/** Zeigt den letzten Bericht. Liefert fehlgeschlagene Zeilen samt Eingaben zum Wiederholen, sonst null. */
 	private static function render_results() {
-		$results = get_transient( self::results_key() );
-		if ( ! is_array( $results ) ) {
-			return;
+		$saved = get_transient( self::results_key() );
+		if ( ! is_array( $saved ) || ! isset( $saved['entries'], $saved['total'], $saved['source'] ) ) {
+			return null;
+		}
+		if ( count( $saved['entries'] ) < $saved['total'] && CEI_Lock::is_busy() ) {
+			self::notice( 'info', sprintf( 'Ein Import läuft noch (%d von %d Zeilen). Bitte diese Seite in einer Minute neu laden.', count( $saved['entries'] ), $saved['total'] ) );
+			return null;
 		}
 		delete_transient( self::results_key() );
+		$results = $saved['entries'];
+		if ( count( $results ) < $saved['total'] ) {
+			self::notice( 'error', sprintf( 'Der letzte Import wurde unterbrochen: Für %d von %d Zeilen liegt kein Ergebnis vor. Bitte die Termine neu laden und prüfen, Handeinträge unter «Veranstaltungen» kontrollieren.', $saved['total'] - count( $results ), $saved['total'] ) );
+		}
 		$failed = count( array_filter( $results, function ( $r ) { return ! $r['ok']; } ) );
 
 		printf( '<div class="notice notice-%s"><p><strong>%d erledigt, %d fehlgeschlagen</strong></p><ul class="cei-results">', $failed ? 'warning' : 'success', count( $results ) - $failed, (int) $failed );
@@ -354,6 +426,40 @@ class CEI_Admin {
 			);
 		}
 		echo '</ul></div>';
+
+		$rows = self::retry_rows( $results );
+		return $rows ? array(
+			'rows'     => $rows,
+			'warnings' => array(),
+			'series'   => array(),
+			'source'   => $saved['source'],
+		) : null;
+	}
+
+	private static function retry_rows( array $results ): array {
+		$statuses = array(
+			'create' => 'new',
+			'update' => 'changed',
+			'link'   => 'suspected',
+			'trash'  => 'removed',
+		);
+		$rows     = array();
+		foreach ( $results as $result ) {
+			if ( $result['ok'] || ! isset( $result['row'], $statuses[ $result['row']['action'] ] ) ) {
+				continue;
+			}
+			$row    = $result['row'];
+			$rows[] = array(
+				'status'    => 'elsewhere' === $row['origin'] && 'trash' === $row['action'] ? 'elsewhere' : $statuses[ $row['action'] ],
+				'raw_title' => $row['cal']['title'],
+				'raw_start' => $row['cal']['start'],
+				'raw_end'   => $row['cal']['end'],
+				'old'       => null,
+				'current'   => null,
+				'retry'     => empty( $row['conflict'] ),
+			) + $row;
+		}
+		return $rows;
 	}
 
 	private static function notice( string $type, string $message ) {

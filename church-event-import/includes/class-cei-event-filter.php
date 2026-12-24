@@ -9,12 +9,15 @@ class CEI_Event_Filter {
 	 * @param string               $keyword      Beginn der Beschreibung.
 	 * @param string               $from         Startdatum, Y-m-d.
 	 * @param array<string,string> $replacements Ganze Wörter im Titel.
-	 * @return array{events: array[], series: string[], uids: string[]} «uids» enthält auch frühere Termine und Serien.
+	 * @return array{events: array[], earlier: array[], series: string[], series_uids: string[], uids: string[]}
+	 *         «earlier» sind Einzeltermine vor dem Startdatum, «uids» enthält alle Termine und Serien.
 	 */
 	public static function apply( array $events, string $keyword, string $from, array $replacements ): array {
-		$selected = array();
-		$series   = array();
-		$uids     = array();
+		$selected    = array();
+		$earlier     = array();
+		$series      = array();
+		$series_uids = array();
+		$uids        = array();
 
 		foreach ( $events as $event ) {
 			if ( $event['cancelled'] || 0 !== strncmp( ltrim( $event['description'] ), $keyword, strlen( $keyword ) ) ) {
@@ -25,11 +28,14 @@ class CEI_Event_Filter {
 			$event['title']     = self::replace_words( $event['title'], $replacements );
 
 			if ( $event['recurring'] ) {
+				$series_uids[] = $event['uid'];
 				if ( null === $event['series_until'] || $event['series_until'] >= $from ) {
 					$series[] = $event['title'];
 				}
 			} elseif ( $event['start'] >= $from ) {
 				$selected[ $event['uid'] ] = $event;
+			} else {
+				$earlier[ $event['uid'] ] = $event;
 			}
 		}
 
@@ -42,9 +48,11 @@ class CEI_Event_Filter {
 		);
 
 		return array(
-			'events' => $selected,
-			'series' => array_values( array_unique( $series ) ),
-			'uids'   => array_values( array_unique( $uids ) ),
+			'events'      => $selected,
+			'earlier'     => array_values( $earlier ),
+			'series'      => array_values( array_unique( $series ) ),
+			'series_uids' => array_values( array_unique( $series_uids ) ),
+			'uids'        => array_values( array_unique( $uids ) ),
 		);
 	}
 

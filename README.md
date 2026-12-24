@@ -18,6 +18,9 @@ Voraussetzungen: WordPress ab 6.0, PHP ab 7.4, Theme Adore Church mit aktivem Pl
 Wer den Nextcloud-Link kennt, kann den **ganzen** geteilten Kalender lesen, auch
 Termine ohne Schlüsselwort. Für interne Termine besser einen eigenen Kalender führen.
 
+Leitet der Kalender-Server auf eine andere Adresse weiter, lehnt das Plugin den Link ab. Dann die
+Adresse eintragen, die nach dem Öffnen im Browser in der Adresszeile steht.
+
 ## Benutzen
 
 1. *Termin-Import* öffnen, Startdatum wählen, *Termine laden*.
@@ -29,10 +32,16 @@ Geladen werden Termine, deren Beschreibung mit dem Schlüsselwort (`WEB`) beginn
 | Status | Auswahl bewirkt |
 |---|---|
 | Neu | Veranstaltung anlegen |
-| Geändert | Titel und Zeiten aktualisieren, alles andere bleibt |
+| Geändert | Titel und Zeiten aktualisieren, alles andere bleibt. Eigene Anpassungen in WordPress bleiben vorgeschlagen, solange sich der Wert im Kalender nicht geändert hat |
 | Unverändert | nichts zu tun |
 | Vermutlich vorhanden | mit der früher importierten Veranstaltung verknüpfen oder neu anlegen |
 | Nicht mehr im Kalender | in den Papierkorb legen |
+| Nicht in diesem Kalender | über einen früheren Link oder eine Datei importiert: in den Papierkorb legen |
+| Jetzt Serientermin | keine Auswahl möglich, Veranstaltung bitte von Hand prüfen |
+
+«Alle auswählen» wählt nie Löschungen aus. Fehlgeschlagene Zeilen erscheinen nach dem Import mit
+allen Eingaben wieder und lassen sich nochmals übernehmen. Wer eine Veranstaltung in WordPress von Hand
+in den Papierkorb legt, sieht den Termin beim nächsten Laden wieder als «Neu», solange er im Kalender steht.
 
 Serientermine werden nur gemeldet, nicht importiert. Ganztägige Termine laufen von 00:00 bis 23:59.
 

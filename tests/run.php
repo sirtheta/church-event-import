@@ -139,6 +139,56 @@ test('liest Dateien in Windows-Kodierung', function () {
     same('Gebet für Zürich', one("UID:a\nSUMMARY:Gebet f\xFCr Z\xFCrich" . TIMES)['title']);
 });
 
+test('ein ungueltiges Byte verfaelscht andere Zeilen nicht', function () {
+    $e = one("UID:a\nSUMMARY:Gebet für Zürich\nDESCRIPTION:WEB f\xFCr" . TIMES);
+    same(['Gebet für Zürich', 'WEB für'], [$e['title'], $e['description']]);
+});
+test('Steuerzeichen bringen den Parser nicht zum Absturz', function () {
+    same('2030-01-01 10:00', one("UID:a\nDTSTART;TZID=a\0b:20300101T100000")['start']);
+    same(['ab', 'Titel'], [one("UID:a\0b\nSUMMARY:Ti\x07tel" . TIMES)['uid'], one("UID:a\nSUMMARY:Ti\x07tel" . TIMES)['title']]);
+    same('2027-01-03 09:30', one("UID:a\nDTSTART:20270103T093000\nDURATION:P\0T1X")['end']);
+});
+test('CET, MET und EET kennen die Sommerzeit', function () {
+    same('2027-07-04 09:30', one("UID:a\nDTSTART;TZID=CET:20270704T093000")['start']);
+    same('2027-01-03 09:30', one("UID:a\nDTSTART;TZID=CET:20270103T093000")['start']);
+    same('2027-07-04 09:30', one("UID:a\nDTSTART;TZID=MET:20270704T093000")['start']);
+    same('2027-07-04 08:30', one("UID:a\nDTSTART;TZID=EET:20270704T093000")['start']);
+});
+test('DURATION ueber die Zeitumstellung', function () {
+    same('2027-03-28 04:00', one("UID:a\nDTSTART:20270328T010000\nDURATION:PT2H")['end']);
+    same('2027-03-28 20:00', one("UID:a\nDTSTART:20270327T200000\nDURATION:P1D")['end']);
+    same('2027-01-17 09:30', one("UID:a\nDTSTART:20270103T093000\nDURATION:P2W")['end']);
+});
+test('unlesbarer Termin bleibt als vorhanden bekannt', function () {
+    same(['a'], parse(ics("UID:a\nDTSTART:20271399T093000", "UID:b" . TIMES))['unreadable']);
+});
+test('viele Leerzeilen brauchen wenig Speicher', function () {
+    $ics = "BEGIN:VCALENDAR\r\n" . str_repeat("\n", 4000000) . "END:VCALENDAR";
+    if (function_exists('memory_reset_peak_usage')) {
+        memory_reset_peak_usage();
+    }
+    $before = memory_get_usage();
+    same([], parse($ics)['events']);
+    same(true, memory_get_peak_usage() - $before < 40 * 1024 * 1024);
+});
+test('Ende von Serien mit COUNT und von einzelnen Ausnahmen', function () {
+    $until = function (string $rule, string $start = '20270103T093000') {
+        return one("UID:a\nRRULE:$rule\nDTSTART:$start")['series_until'];
+    };
+    same('2027-02-07', $until('FREQ=WEEKLY;COUNT=5'));
+    same('2027-01-11', $until('FREQ=DAILY;INTERVAL=2;COUNT=5'));
+    same('2027-05-03', $until('FREQ=MONTHLY;COUNT=5'));
+    same('2031-01-03', $until('FREQ=YEARLY;COUNT=5'));
+    // Nicht jeder Monat hat einen 31.: Ende unbekannt, also lieber melden.
+    same(null, $until('FREQ=MONTHLY;COUNT=5', '20270131T093000'));
+    same(null, $until('FREQ=YEARLY;COUNT=5', '20280229T093000'));
+    same(null, $until('FREQ=DAILY;BYMONTH=1;COUNT=50'));
+    same(null, $until('FREQ=WEEKLY;COUNT=99999999999999999999'));
+    same(null, $until('FREQ=WEEKLY'));
+    same('2027-01-03', one("UID:a\nRECURRENCE-ID:20270103T093000" . TIMES)['series_until']);
+    same(null, one("UID:a\nRRULE:FREQ=WEEKLY;UNTIL=20270301\nRDATE:20290101T090000" . TIMES)['series_until']);
+});
+
 /* ---------- Filter ---------- */
 function ev(array $o = []): array {
     return $o + ['uid' => 'u1', 'title' => 'GD Berg', 'description' => 'WEB', 'start' => '2027-01-03 09:30',
@@ -175,14 +225,19 @@ test('abgesagte Termine fehlen ueberall', function () {
     same([[], []], [$r['events'], $r['uids']]);
 });
 
+test('fruehere Termine und Serien-UIDs werden getrennt geliefert', function () {
+    $r = filter([ev(['uid' => 'alt', 'start' => '2026-12-31 09:00']), ev(['uid' => 's', 'recurring' => true])]);
+    same([['alt'], ['s'], []], [array_column($r['earlier'], 'uid'), $r['series_uids'], $r['events']]);
+});
+
 /* ---------- Abgleich ---------- */
 function known(array $o = []): array {
-    return $o + ['post_id' => 7, 'uid' => 'u1', 'source' => 'S', 'title' => 'Gottesdienst Berg', 'start' => '2027-01-03 09:30',
+    return $o + ['post_id' => 7, 'uid' => 'u1', 'source' => 'S', 'title' => 'Gottesdienst Berg', 'start' => '2027-01-03 09:30', 'end' => '2027-01-03 11:00',
         'cal_title' => 'GD Berg', 'cal_start' => '2027-01-03 09:30', 'cal_end' => '2027-01-03 11:00'];
 }
 function match_rows(array $events, array $existing, ?string $source = 'S'): array {
     $f = filter($events);
-    return CEI_Matcher::match($f['events'], $existing, $f['uids'], '2027-01-01', $source);
+    return CEI_Matcher::match($f, $existing, '2027-01-01', $source);
 }
 function statuses(array $rows): array {
     return array_column($rows, 'status');
@@ -208,13 +263,43 @@ test('eine alte Veranstaltung wird nur einem Termin zugeordnet', function () {
 test('fehlender Termin ist nicht mehr im Kalender', function () {
     same(['removed'], statuses(match_rows([], [known()])));
 });
-test('verschoben vor das Startdatum gilt nicht als geloescht', function () {
-    same([], match_rows([ev(['start' => '2026-12-01 09:30'])], [known()]));
+test('verschoben vor das Startdatum gilt als geaendert', function () {
+    $r = match_rows([ev(['start' => '2026-12-01 09:30'])], [known()]);
+    same([['changed'], '2026-12-01 09:30'], [statuses($r), $r[0]['start']]);
 });
-test('Vergangenes, Datei-Import und anderer Kalender melden nichts als geloescht', function () {
+test('frueherer Termin, der auch auf der Website frueher war, fehlt in der Liste', function () {
+    same([], match_rows([ev(['start' => '2026-12-01 09:30'])], [known(['cal_start' => '2026-12-02 09:30'])]));
+    same([], match_rows([ev(['start' => '2026-12-01 09:30'])], []));
+});
+test('Einzeltermin wurde zur Serie', function () {
+    $r = match_rows([ev(['recurring' => true])], [known()]);
+    same([['series'], 7], [statuses($r), $r[0]['post_id']]);
+    same([], match_rows([ev(['recurring' => true])], [known(['cal_start' => '2026-01-03 09:30'])]));
+});
+test('aus anderer Quelle importiert und nicht im Kalender', function () {
+    same(['elsewhere'], statuses(match_rows([], [known(['source' => 'alter Link'])])));
+    same(['elsewhere'], statuses(match_rows([], [known(['source' => 'file'])])));
+    same(['unchanged'], statuses(match_rows([ev()], [known(['source' => 'alter Link'])])));
+});
+test('Bearbeitungen in WordPress bleiben, wenn der Kalenderwert gleich blieb', function () {
+    $wp = known(['title' => 'Mit Taufe', 'start' => '2027-01-03 09:00', 'end' => '2027-01-03 10:45']);
+    $r = match_rows([ev(['end' => '2027-01-03 12:00'])], [$wp])[0];
+    same(['Mit Taufe', '2027-01-03 09:00', '2027-01-03 12:00'], [$r['title'], $r['start'], $r['end']]);
+    same(['GD Berg', '2027-01-03 09:30', '2027-01-03 12:00'], [$r['raw_title'], $r['raw_start'], $r['raw_end']]);
+    same(['title' => 'Mit Taufe', 'start' => '2027-01-03 09:00', 'end' => '2027-01-03 10:45'], $r['current']);
+    same('Gottesdienst Tal', match_rows([ev(['title' => 'GD Tal'])], [$wp])[0]['title']);
+});
+test('fehlende Werte in WordPress werden aus dem Kalender ergaenzt', function () {
+    $r = match_rows([ev(['end' => '2027-01-03 12:00'])], [known(['title' => '', 'start' => ''])])[0];
+    same(['Gottesdienst Berg', '2027-01-03 09:30'], [$r['title'], $r['start']]);
+});
+test('vermutlich vorhandene zeigt die Werte aus WordPress', function () {
+    $r = match_rows([ev(['end' => '2027-01-03 12:00'])], [known(['uid' => ''])])[0];
+    same(['suspected', '2027-01-03 12:00', '2027-01-03 11:00'], [$r['status'], $r['end'], $r['current']['end']]);
+});
+test('Vergangenes und Datei-Upload melden nichts als geloescht', function () {
     same([], match_rows([], [known(['cal_start' => '2026-01-03 09:30'])]));
     same([], match_rows([], [known()], null));
-    same([], match_rows([], [known(['source' => 'file'])]));
     same([], match_rows([], [known(['uid' => ''])]));
 });
 
