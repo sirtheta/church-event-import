@@ -1,0 +1,9 @@
+# Lizenzpflichtige Theme-Dateien und Website-Backups
+.local/
+themeforest-*.zip
+*.sql
+*.sql.gz
+*.wpress
+
+# Erzeugt von build.py
+dist/

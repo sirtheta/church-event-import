@@ -33,7 +33,7 @@ services:
       - ./.local/themes/AdoreChurch:/var/www/html/wp-content/themes/AdoreChurch
       - ./.local/plugins/adorechurch-core:/var/www/html/wp-content/plugins/adorechurch-core
       - ./tests:/tests:ro
-      - ../GenerateEventXML/Logic/GenerateXML.cs:/fixtures/GenerateXML.cs:ro
+      - ./tests/fixtures/GenerateXML.cs:/fixtures/GenerateXML.cs:ro
   cli:
     image: wordpress:cli-php8.5
     profiles: [tools]

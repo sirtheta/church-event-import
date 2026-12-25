@@ -47,6 +47,9 @@ Serientermine werden nur gemeldet, nicht importiert. Ganztägige Termine laufen 
 
 ## Entwickeln
 
+Aufbau und Entscheide stehen in [docs/design.md](docs/design.md). `tests/fixtures/GenerateXML.cs` stammt aus der
+Desktop-App [EventXMLGenerator](https://github.com/sirtheta/EventXMLGenerator) und dient dem Feldvergleich im Test.
+
 ```
 php tests/run.php                  # Kalender-Logik, ohne WordPress
 python build.py                    # erstellt dist/church-event-import.zip
