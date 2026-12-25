@@ -15,7 +15,7 @@ services:
       interval: 3s
       retries: 40
   wordpress:
-    image: wordpress:latest
+    image: wordpress:php8.5-apache
     depends_on: { db: { condition: service_healthy } }
     ports: ["127.0.0.1:8089:80"]
     environment: &wpenv
@@ -35,7 +35,7 @@ services:
       - ./tests:/tests:ro
       - ../GenerateEventXML/Logic/GenerateXML.cs:/fixtures/GenerateXML.cs:ro
   cli:
-    image: wordpress:cli
+    image: wordpress:cli-php8.5
     profiles: [tools]
     user: "33:33"
     depends_on: { db: { condition: service_healthy } }
