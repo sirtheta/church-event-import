@@ -1,0 +1,14 @@
+# Changelog
+
+## [1.1.0](https://github.com/sirtheta/church-event-import/compare/v1.0.0...v1.1.0) (2026-12-26)
+
+
+### Features
+
+* add calendar parsing, filtering and matching ([4d306a9](https://github.com/sirtheta/church-event-import/commit/4d306a96f597fa7781617ff029fcdb61a0b78fcb))
+* add WordPress plugin to import calendar events ([f97d962](https://github.com/sirtheta/church-event-import/commit/f97d962fa51044d2272b0770d7eb5f7fc9b4f4d0))
+
+
+### Bug Fixes
+
+* harden event import after independent review ([8ac1125](https://github.com/sirtheta/church-event-import/commit/8ac1125040c7b3ba31a0a44344465128790c5bbc))
