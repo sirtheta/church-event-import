@@ -47,6 +47,16 @@ in den Papierkorb legt, sieht den Termin beim nächsten Laden wieder als «Neu»
 
 Serientermine werden nur gemeldet, nicht importiert. Ganztägige Termine laufen von 00:00 bis 23:59.
 
+## Updates
+
+WordPress sucht etwa alle 12 Stunden nach neuen
+[Releases](https://github.com/sirtheta/church-event-import/releases/latest) und zeigt sie wie bei jedem anderen
+Plugin an. Einmalig unter *Plugins* beim Veranstaltungs-Import «Automatische Aktualisierungen aktivieren» wählen,
+dann installiert WordPress sie selbst. Sofort geht es unter *Dashboard → Aktualisierungen*.
+Einstellungen und Veranstaltungen bleiben erhalten.
+
+Dafür muss dieses Repository öffentlich bleiben und die Datei am Release `church-event-import.zip` heissen.
+
 ## Entwickeln
 
 Aufbau und Entscheide stehen in [docs/design.md](docs/design.md). `tests/fixtures/GenerateXML.cs` stammt aus der

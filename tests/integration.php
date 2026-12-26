@@ -245,6 +245,20 @@ fetch_fails();
 remove_filter( 'pre_http_request', $grab, 5 );
 check( 'folgt keinen Weiterleitungen', 0, $args['redirection'] );
 
+/* Updates von GitHub */
+$plugin = 'church-event-import/church-event-import.php';
+$header = get_plugin_data( WP_PLUGIN_DIR . "/$plugin", false, false );
+$zip    = 'https://github.com/sirtheta/church-event-import/releases/download/v99.0.1/church-event-import.zip';
+$update = function ( $headers = array() ) use ( $header, $plugin ) { return apply_filters( 'update_plugins_github.com', false, $headers + $header, $plugin, array() ); };
+$response = array( 'headers' => array( 'location' => $zip ), 'body' => '', 'response' => array( 'code' => 302, 'message' => 'Found' ) ) + $ok;
+check( 'neues Release', array( 'church-event-import', '99.0.1', $zip ), array( $update()['slug'], $update()['version'], $update()['package'] ) );
+check( 'fremdes Plugin bleibt unberührt', false, $update( array( 'UpdateURI' => 'https://github.com/andere/plugin' ) ) );
+$response['headers']['location'] = 'https://example.org/v99.0.1/church-event-import.zip';
+check( 'fremde Paket-Adresse wird ignoriert', array( $header['Version'], '' ), array( $update()['version'], $update()['package'] ) );
+$response = new WP_Error( 'http', 'timeout' );
+check( 'GitHub nicht erreichbar', array( $header['Version'], '' ), array( $update()['version'], $update()['package'] ) );
+$response = $ok;
+
 /* Echter lokaler Server: Weiterleitung und Kompression */
 $server = proc_open( array( PHP_BINARY, '-S', '127.0.0.1:9911', '/tests/http-server.php' ), array( 1 => array( 'file', '/dev/null', 'w' ), 2 => array( 'file', '/dev/null', 'w' ) ), $pipes );
 usleep( 700000 );
