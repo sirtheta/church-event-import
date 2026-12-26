@@ -1,5 +1,5 @@
 <?php
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
-// Veranstaltungen und ihre Verknüpfung zum Kalender bleiben absichtlich erhalten.
+// Events and their link to the calendar are kept on purpose.
 delete_option( 'cei_settings' );

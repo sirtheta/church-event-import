@@ -12,10 +12,9 @@
 .cei-table th:nth-child(5) { width: 25%; }
 .cei-badge { display: inline-block; margin-bottom: 6px; padding: 2px 8px; border-radius: 3px; background: #f0f0f1; color: #2c3338; font-weight: 600; }
 .cei-new .cei-badge { background: #d5f0dc; color: #0a4b1e; }
-.cei-changed .cei-badge { background: #fcefc7; color: #5c3d00; }
+.cei-changed .cei-badge, .cei-series .cei-badge { background: #fcefc7; color: #5c3d00; }
 .cei-suspected .cei-badge { background: #dcebf7; color: #0a4b78; }
 .cei-busy .cei-submit button { opacity: .5; cursor: progress; }
-.cei-series .cei-badge { background: #fcefc7; color: #5c3d00; }
 .cei-elsewhere .cei-badge, .cei-removed .cei-badge { background: #fadcdc; color: #7a1212; }
 .cei-message { color: #b32d2e; font-weight: 600; }
 .cei-message:empty { display: none; }

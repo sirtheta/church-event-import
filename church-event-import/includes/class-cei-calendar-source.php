@@ -1,12 +1,12 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-/** Holt den ICS-Text aus dem Netz oder aus einer hochgeladenen Datei. */
+/** Gets the ICS text from the web or from an uploaded file. */
 class CEI_Calendar_Source {
 
 	const MAX_BYTES = 5242880;
 
-	/** Kennung, an der importierte Termine ihrem Kalender zugeordnet werden. */
+	/** Identifies the calendar an imported event came from. */
 	public static function source_id( string $url ): string {
 		return md5( CEI_Calendar_Url::to_export_url( $url ) );
 	}
@@ -34,8 +34,8 @@ class CEI_Calendar_Source {
 
 	/** @return array|WP_Error */
 	private static function request( string $url ) {
-		// cURL entpackt schon innerhalb der Grössengrenze. WordPress würde danach nochmals ohne Grenze
-		// entpacken; ohne diese Kopfzeile unterbleibt das.
+		// cURL already decompresses within the size limit. WordPress would then decompress again without
+		// a limit. Removing this header prevents that.
 		$no_second_unzip = function ( &$response ) {
 			$parts    = explode( "\r\n\r\n", (string) $response, 2 );
 			$parts[0] = rtrim( (string) preg_replace( '/^Content-Encoding:.*\r?\n?/mi', '', $parts[0] ) );
@@ -47,7 +47,7 @@ class CEI_Calendar_Source {
 			array(
 				'timeout'             => 20,
 				'limit_response_size' => self::MAX_BYTES + 1,
-				'redirection'         => 0, // Sonst könnte der geheime Link über http weitergehen.
+				'redirection'         => 0, // Otherwise the secret link could be passed on over http.
 				'headers'             => array(
 					'Accept'          => 'text/calendar',
 					'Accept-Encoding' => 'identity',
@@ -63,7 +63,7 @@ class CEI_Calendar_Source {
 	}
 
 	/**
-	 * @param array $file Eintrag aus $_FILES.
+	 * @param array $file Entry from $_FILES.
 	 * @throws CEI_Exception
 	 */
 	public static function read_upload( array $file ): string {

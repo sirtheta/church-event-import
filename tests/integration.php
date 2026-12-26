@@ -1,5 +1,5 @@
 <?php
-/** Test gegen echtes WordPress mit Theme: docker compose run --rm cli eval-file /tests/integration.php */
+/** Test against a real WordPress with the theme: docker compose run --rm cli eval-file /tests/integration.php */
 $GLOBALS['cei_fail'] = 0;
 $GLOBALS['cei_pass'] = 0;
 function check( $name, $expected, $actual ) {
@@ -10,7 +10,7 @@ function check( $name, $expected, $actual ) {
 	$GLOBALS['cei_fail']++;
 	echo "FAIL  $name\n      erwartet " . wp_json_encode( $expected ) . ', erhalten ' . wp_json_encode( $actual ) . "\n";
 }
-/** Bis PHP 8.0 nötig, ab 8.5 veraltet. */
+/** Needed up to PHP 8.0, deprecated since 8.5. */
 function open_method( ReflectionMethod $method ) {
 	if ( PHP_VERSION_ID < 80100 ) {
 		$method->setAccessible( true );
@@ -31,7 +31,7 @@ function cleanup() {
 		wp_delete_post( $p->ID, true );
 	}
 }
-// Früh markieren, damit auch absichtlich abgebrochene Veranstaltungen aufgeräumt werden.
+// Mark early, so that deliberately aborted events are cleaned up too.
 add_action( 'save_post', function ( $id ) { add_post_meta( $id, '_cei_test', 1, true ); }, 1 );
 
 cleanup();
@@ -40,14 +40,14 @@ delete_option( 'cei_settings' );
 wp_set_current_user( get_users( array( 'role' => 'administrator' ) )[0]->ID );
 check( 'Theme-Typ vorhanden', true, CEI_Event_Store::is_available() );
 
-/* Anlegen: Felder wie in der Desktop-App */
+/* Create: fields as in the desktop app */
 $r  = run_one( row(), 'draft' );
 $id = $r['post_id'];
 check( 'angelegt', true, $r['ok'] );
 $post = get_post( $id );
 check( 'Typ und Status', array( 'event', 'draft' ), array( $post->post_type, $post->post_status ) );
 check( 'Titel mit Sonderzeichen', 'Gottesdienst "Berg" & Tal \\o/', html_entity_decode( $post->post_title ) );
-$text = $post->post_content; // Ältere WordPress-Versionen lassen den Inhalt von <script> als Text stehen.
+$text = $post->post_content; // Older WordPress versions keep the content of <script> as text.
 check( 'Text bereinigt', true, 0 === strpos( $text, "Zeile 1\n<strong>fett</strong>" ) && false === stripos( $text, '<script' ) );
 check( 'Kategorie', array( 'Gottesdienst' ), wp_get_object_terms( $id, 'event-category', array( 'fields' => 'names' ) ) );
 
@@ -62,13 +62,13 @@ foreach ( $m as $f ) {
 	check( "Feld $f[1]", array( $expected ), get_post_meta( $id, $f[1] ) );
 }
 
-/* Dublette und Vorhandenes */
+/* Duplicates and existing events */
 check( 'zweites Absenden legt nichts an', false, run_one( row() )['ok'] );
 $existing = array_values( array_filter( CEI_Event_Store::get_existing( '2030-01-01' ), function ( $e ) use ( $id ) { return $e['post_id'] === $id; } ) );
 check( 'Kalenderwerte gespeichert', array( 'it-1', 'file', 'GD \\o/', '2031-01-05 09:30' ), array( $existing[0]['uid'], $existing[0]['source'], $existing[0]['cal_title'], $existing[0]['cal_start'] ) );
 check( 'Titel lesbar', 'Gottesdienst "Berg" & Tal \\o/', $existing[0]['title'] );
 
-/* Aktualisieren */
+/* Update */
 $r = run_one( row( array( 'action' => 'update', 'post_id' => $id, 'title' => 'Neu', 'content' => 'ANDERS', 'location' => 'Winteregg, 3622 Homberg', 'category' => 'Event',
 	'start' => '2031-01-06 10:00', 'end' => '2031-01-07 12:00', 'cal' => array( 'title' => 'Neu', 'start' => '2031-01-06 10:00', 'end' => '2031-01-07 12:00' ) ) ), 'publish' );
 $post = get_post( $id );
@@ -77,14 +77,14 @@ check( 'Zeiten aktualisiert', array( '2031-01-06 10:00', '2031-01-07 12:00', '20
 check( 'Text, Ort, Kategorie bleiben', array( $text, 'Expohalle Thun', array( 'Gottesdienst' ) ), array( $post->post_content, get_post_meta( $id, 'imic_event_address2', true ), wp_get_object_terms( $id, 'event-category', array( 'fields' => 'names' ) ) ) );
 check( 'falsche UID wird abgelehnt', false, run_one( row( array( 'action' => 'update', 'uid' => 'fremd', 'post_id' => $id ) ) )['ok'] );
 
-/* Verknüpfen */
+/* Link */
 $legacy = wp_insert_post( array( 'post_type' => 'event', 'post_status' => 'publish', 'post_title' => 'Alt', 'post_content' => 'alt', 'meta_input' => array( 'imic_event_start_dt' => '2031-02-01 09:30', 'imic_event_end_dt' => '2031-02-01 11:00' ) ) );
 check( 'Datei-Import ohne UID ist sichtbar', 1, count( array_filter( CEI_Event_Store::get_existing( '2031-02-01' ), function ( $e ) use ( $legacy ) { return $e['post_id'] === $legacy && '' === $e['uid']; } ) ) );
 check( 'verknüpft', true, run_one( row( array( 'action' => 'link', 'uid' => 'it-2', 'post_id' => $legacy ) ) )['ok'] );
 check( 'Verknüpfen ändert Inhalt nicht', array( 'Alt', 'alt', 'it-2' ), array( get_post( $legacy )->post_title, get_post( $legacy )->post_content, get_post_meta( $legacy, '_cei_uid', true ) ) );
 check( 'nicht mit zweitem Termin verknüpfen', false, run_one( row( array( 'action' => 'link', 'uid' => 'it-3', 'post_id' => $legacy ) ) )['ok'] );
 
-/* Schutz fremder Beiträge */
+/* Protect other posts */
 $foreign = wp_insert_post( array( 'post_type' => 'post', 'post_status' => 'publish', 'post_title' => 'Blog', 'meta_input' => array( '_cei_uid' => 'it-1' ) ) );
 foreach ( array( 'update', 'trash', 'link' ) as $action ) {
 	check( "Blogbeitrag geschützt: $action", false, run_one( row( array( 'action' => $action, 'post_id' => $foreign ) ) )['ok'] );
@@ -92,7 +92,7 @@ foreach ( array( 'update', 'trash', 'link' ) as $action ) {
 $plain = wp_insert_post( array( 'post_type' => 'event', 'post_status' => 'publish', 'post_title' => 'Handarbeit' ) );
 check( 'nicht verwaltete Veranstaltung bleibt', array( false, 'publish' ), array( run_one( row( array( 'action' => 'trash', 'uid' => '', 'post_id' => $plain ) ) )['ok'], get_post_status( $plain ) ) );
 
-/* Papierkorb */
+/* Trash */
 add_filter( 'cei_trash_enabled', '__return_false' );
 check( 'ohne Papierkorb wird nicht endgültig gelöscht', array( false, 'draft' ), array( run_one( row( array( 'action' => 'trash', 'post_id' => $id ) ) )['ok'], get_post_status( $id ) ) );
 remove_filter( 'cei_trash_enabled', '__return_false' );
@@ -100,16 +100,16 @@ check( 'in den Papierkorb', array( true, 'trash' ), array( run_one( row( array( 
 $r = run_one( row() );
 check( 'nach Papierkorb wieder neu möglich', true, $r['ok'] );
 
-/* Vorschau: Werte überstehen den Weg durch das HTML */
+/* Preview: values survive the way through the HTML */
 $render = new ReflectionMethod( 'CEI_Admin', 'render_row' );
 open_method( $render );
 $raw = 'A &amp; "B" <i> \'C\'';
 ob_start();
-$render->invoke( null, array( 'status' => 'new', 'uid' => 'x', 'title' => $raw, 'raw_title' => $raw, 'start' => '2031-01-05 09:30', 'end' => '2031-01-05 11:00', 'raw_start' => '2031-01-05 09:30', 'raw_end' => '2031-01-05 11:00', 'post_id' => 0, 'old' => null, 'current' => null ), CEI_Settings::get() );
+$render->invoke( null, array( 'status' => 'new', 'uid' => 'x', 'title' => $raw, 'raw_title' => $raw, 'start' => '2031-01-05 09:30', 'end' => '2031-01-05 11:00', 'raw_start' => '2031-01-05 09:30', 'raw_end' => '2031-01-05 11:00', 'post_id' => 0, 'current' => null ), CEI_Settings::get() );
 preg_match( '/data-row="([^"]*)"/', ob_get_clean(), $m );
 check( 'Originaltitel bleibt exakt erhalten', $raw, json_decode( html_entity_decode( $m[1], ENT_QUOTES ), true )['cal']['title'] );
 
-/* Prüfungen je Zeile */
+/* Checks per row */
 $bad = array(
 	'ohne Titel' => array( 'title' => ' ' ), 'ungültiger Beginn' => array( 'start' => '2031-02-31 10:00' ), 'Ende vor Beginn' => array( 'end' => '2031-01-05 09:00' ),
 	'unbekannter Ort' => array( 'location' => 'Mond' ), 'unbekannte Kategorie' => array( 'category' => 'Mond' ), 'unbekannte Aktion' => array( 'action' => 'boom' ), 'Array statt Text' => array( 'title' => array( 'x' ) ),
@@ -121,7 +121,7 @@ $rs = CEI_Importer::run( array( row( array( 'uid' => 'bad', 'title' => '' ) ), r
 check( 'Fehlerzeile stoppt andere nicht; Handeinträge ohne UID erlaubt', array( false, true, true ), array_column( $rs, 'ok' ) );
 check( 'Handeintrag ist nicht verwaltet', '', get_post_meta( $rs[1]['post_id'], '_cei_uid', true ) );
 
-/* Doppeltes Absenden: gleiche Zeile, gleicher Schlüssel */
+/* Submitted twice: same row, same key */
 $twice = row( array( 'uid' => '', 'key' => 'seite-1' ) );
 $a     = run_one( $twice );
 $b     = run_one( $twice );
@@ -134,7 +134,7 @@ check( 'anderer Schlüssel, gleiche UID: abgelehnt', false, run_one( row( array(
 $trash = row( array( 'action' => 'trash', 'uid' => 'it-key', 'post_id' => $a['post_id'] ) );
 check( 'Papierkorb doppelt gesendet', array( true, true ), array( run_one( $trash )['ok'], run_one( $trash )['ok'] ) );
 
-/* Gleicher Schlüssel, aber andere Angaben: nicht als Erfolg melden */
+/* Same key but different values: do not report success */
 $first = row( array( 'uid' => '', 'key' => 'seite-9' ) );
 $a     = run_one( $first );
 $b     = run_one( array( 'title' => 'Ganz anders' ) + $first );
@@ -147,7 +147,7 @@ wp_set_object_terms( $a['post_id'], array(), 'event-category' );
 run_one( $first );
 check( 'fehlende Kategorie wird beim Wiederholen ergänzt', array( 'Gottesdienst' ), wp_get_object_terms( $a['post_id'], 'event-category', array( 'fields' => 'names' ) ) );
 
-/* Sperre: Ein zweiter Import wartet und gibt dann auf */
+/* Lock: a second import waits and then gives up */
 $other = new wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
 $lock  = class_exists( 'CEI_Lock' ) ? CEI_Lock::name() : 'fehlt';
 $other->get_var( $other->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) );
@@ -159,7 +159,7 @@ check( 'nach Freigabe geht es weiter', true, run_one( row( array( 'uid' => 'it-l
 check( 'Sperre wird freigegeben', '1', $other->get_var( $other->prepare( 'SELECT IS_FREE_LOCK(%s)', $lock ) ) );
 remove_filter( 'cei_lock_timeout', '__return_zero' );
 
-/* Verknüpfen: abweichendes Ende bleibt sichtbar */
+/* Link: a different end stays visible */
 $legacy2 = wp_insert_post( array( 'post_type' => 'event', 'post_status' => 'publish', 'post_title' => 'Alt2', 'meta_input' => array( 'imic_event_start_dt' => '2031-02-02 09:30', 'imic_event_end_dt' => '2031-02-02 11:00' ) ) );
 $link    = row( array( 'action' => 'link', 'uid' => 'it-end', 'post_id' => $legacy2, 'cal' => array( 'title' => 'Alt2', 'start' => '2031-02-02 09:30', 'end' => '2031-02-02 12:00' ) ) );
 check( 'verknüpft trotz anderem Ende', true, run_one( $link )['ok'] );
@@ -168,7 +168,7 @@ check( 'Verknüpfen doppelt gesendet', true, run_one( $link )['ok'] );
 $found = array_values( array_filter( CEI_Event_Store::get_existing( '2031-02-02' ), function ( $e ) use ( $legacy2 ) { return $e['post_id'] === $legacy2; } ) );
 check( 'Ende der Website wird gelesen', '2031-02-02 11:00', $found[0]['end'] );
 
-/* Datei-Import nimmt einem Termin nicht die Zuordnung zum Link */
+/* A file import does not remove the assignment to the link */
 $md5 = md5( 'x' );
 $r   = run_one( row( array( 'uid' => 'it-src' ) ), 'publish', $md5 );
 run_one( row( array( 'action' => 'update', 'uid' => 'it-src', 'post_id' => $r['post_id'] ) ), 'publish', 'file' );
@@ -176,7 +176,7 @@ check( 'Quelle bleibt der Link', $md5, get_post_meta( $r['post_id'], '_cei_sourc
 run_one( row( array( 'action' => 'update', 'uid' => 'it-src', 'post_id' => $r['post_id'] ) ), 'publish', md5( 'y' ) );
 check( 'neuer Link übernimmt', md5( 'y' ), get_post_meta( $r['post_id'], '_cei_source', true ) );
 
-/* Unerwarteter Fehler in einer Zeile */
+/* Unexpected error in one row */
 $boom  = function ( $id, $post ) { if ( 'BUMM' === $post->post_title ) { throw new Error( 'geheimer Pfad' ); } };
 $saved = array();
 add_action( 'save_post', $boom, 10, 2 );
@@ -194,7 +194,7 @@ $again = run_one( $batch[1] );
 check( 'Wiederholen findet die halbfertige Veranstaltung', true, $again['ok'] );
 check( 'halbfertige Veranstaltung hat Kategorie', array( 'Gottesdienst' ), wp_get_object_terms( $again['post_id'], 'event-category', array( 'fields' => 'names' ) ) );
 
-/* Manipulierte Anfragen */
+/* Manipulated requests */
 foreach ( array( 'end' => "2090\0x", 'start' => 'kein Datum' ) as $field => $value ) {
 	$cal = array( $field => $value ) + row()['cal'];
 	check( "Kalenderwert $field wird geprüft", false, run_one( row( array( 'uid' => 'evil', 'cal' => $cal ) ) )['ok'] );
@@ -204,7 +204,7 @@ check( 'NUL im Datum wird entfernt', '2031-01-05 09:30', get_post_meta( $r['post
 check( 'unvollständige Uhrzeit', false, run_one( row( array( 'uid' => 'evil', 'cal' => array( 'title' => 'x', 'start' => '2031-01-05 09:30', 'end' => '2031-01-05 9:30' ) ) ) )['ok'] );
 $poison = wp_insert_post( array( 'post_type' => 'event', 'post_status' => 'publish', 'post_title' => 'Gift', 'meta_input' => array( '_cei_uid' => 'gift', '_cei_source' => 'S', '_cei_calendar' => array( 'title' => array( 'x' ), 'start' => "2090-01-01", 'end' => "2090\0x" ) ) ) );
 
-/* Rechte: Rolle ohne «Veröffentlichen» */
+/* Permissions: role that may not publish */
 add_role( 'cei_test', 'Test', array( 'read' => true, 'edit_posts' => true, 'edit_others_posts' => true, 'edit_published_posts' => true ) );
 $admin = get_current_user_id();
 $user  = wp_insert_user( array( 'user_login' => 'cei_test_' . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => 'cei_test' ) );
@@ -217,7 +217,7 @@ require_once ABSPATH . 'wp-admin/includes/user.php';
 wp_delete_user( $user );
 remove_role( 'cei_test' );
 
-/* Kalender abrufen */
+/* Fetch the calendar */
 $response = null;
 $requested = '';
 add_filter( 'pre_http_request', function ( $pre, $args, $url ) use ( &$response, &$requested ) { $requested = $url; return $response; }, 10, 3 );
@@ -245,7 +245,7 @@ fetch_fails();
 remove_filter( 'pre_http_request', $grab, 5 );
 check( 'folgt keinen Weiterleitungen', 0, $args['redirection'] );
 
-/* Updates von GitHub */
+/* Updates from GitHub */
 $plugin = 'church-event-import/church-event-import.php';
 $header = get_plugin_data( WP_PLUGIN_DIR . "/$plugin", false, false );
 $zip    = 'https://github.com/sirtheta/church-event-import/releases/download/v99.0.1/church-event-import.zip';
@@ -259,7 +259,7 @@ $response = new WP_Error( 'http', 'timeout' );
 check( 'GitHub nicht erreichbar', array( $header['Version'], '' ), array( $update()['version'], $update()['package'] ) );
 $response = $ok;
 
-/* Echter lokaler Server: Weiterleitung und Kompression */
+/* Real local server: redirect and compression */
 $server = proc_open( array( PHP_BINARY, '-S', '127.0.0.1:9911', '/tests/http-server.php' ), array( 1 => array( 'file', '/dev/null', 'w' ), 2 => array( 'file', '/dev/null', 'w' ) ), $pipes );
 usleep( 700000 );
 $open  = function () { return true; };
@@ -284,7 +284,7 @@ remove_filter( 'http_allowed_safe_ports', $ports );
 $GLOBALS['wp_filter']['pre_http_request'] = $mock;
 proc_terminate( $server );
 
-/* Vorschau aus dem Kalender */
+/* Preview from the calendar */
 function preview( $vevents ) {
 	$GLOBALS['response']['body']     = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{$vevents}END:VCALENDAR";
 	$GLOBALS['response']['response'] = array( 'code' => 200, 'message' => 'OK' );
@@ -325,7 +325,7 @@ for ( $i = 0; $i < 300; $i++ ) {
 }
 check( 'viele Hinweise werden gekürzt', true, substr_count( preview( $bad )[1], 'notice-warning' ) <= 25 );
 
-/* Bericht nach Fehlern und Abbruch */
+/* Report after errors and interruption */
 function page() {
 	ob_start();
 	CEI_Admin::render_import();
@@ -358,7 +358,7 @@ $_POST = array();
 check( 'zu grosser Upload wird gemeldet', true, false !== strpos( page(), 'Die Datei ist zu gross' ) );
 unset( $_SERVER['REQUEST_METHOD'] );
 
-/* Einstellungen */
+/* Settings */
 $s = CEI_Settings::get();
 check( 'Startwerte', array( 'WEB', array( 'GD' => 'Gottesdienst' ), 9, 'ImPuls, Dorfstrasse, 3622 Homberg', array( 'Gottesdienst', 'Event' ) ), array( $s['keyword'], $s['replacements'], count( $s['locations'] ), $s['locations'][0], $s['categories'] ) );
 $n = CEI_Settings::sanitize( array( 'url' => 'https://example.org/apps/calendar/p/T1', 'keyword' => ' WEB ', 'replacements' => "GD => Gottesdienst\nmüll\nAT=>Alphatreff", 'locations' => "A, B\n\n A, B \nC<b>", 'categories' => '' ) );

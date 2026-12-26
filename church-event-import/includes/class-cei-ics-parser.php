@@ -1,20 +1,20 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-/** Liest ICS-Text und liefert Termine mit Zeiten in der Zeitzone der Website. */
+/** Reads ICS text and returns events with times in the time zone of the website. */
 class CEI_Ics_Parser {
 
 	const FORMAT = 'Y-m-d H:i';
 
 	const WINDOWS_ZONES = array(
-		'W. Europe Standard Time'       => 'Europe/Zurich',
-		'Central Europe Standard Time'  => 'Europe/Budapest',
+		'W. Europe Standard Time'        => 'Europe/Zurich',
+		'Central Europe Standard Time'   => 'Europe/Budapest',
 		'Central European Standard Time' => 'Europe/Warsaw',
-		'Romance Standard Time'         => 'Europe/Paris',
-		'GMT Standard Time'             => 'Europe/London',
+		'Romance Standard Time'          => 'Europe/Paris',
+		'GMT Standard Time'              => 'Europe/London',
 	);
 
-	/** PHP versteht diese Kürzel als feste Zeit ohne Sommerzeit. */
+	/** PHP treats these abbreviations as fixed offsets without daylight saving time. */
 	const ZONE_ABBREVIATIONS = array(
 		'CET'  => 'Europe/Paris',
 		'CEST' => 'Europe/Paris',
@@ -40,8 +40,8 @@ class CEI_Ics_Parser {
 	}
 
 	/**
-	 * @return array{events: array[], warnings: string[], unreadable: string[]} «unreadable» sind UIDs von Terminen ohne lesbaren Beginn.
-	 * @throws CEI_Exception Wenn der Text kein vollständiger Kalender ist.
+	 * @return array{events: array[], warnings: string[], unreadable: string[]} «unreadable» are UIDs of events without a readable start.
+	 * @throws CEI_Exception If the text is not a complete calendar.
 	 */
 	public function parse( string $ics ): array {
 		$ics = trim( self::strip_control( (string) preg_replace( '/^\xEF\xBB\xBF/', '', $ics ) ) );
@@ -55,9 +55,9 @@ class CEI_Ics_Parser {
 		$props            = null;
 		$nested           = 0;
 
-		// Fortsetzungszeilen beginnen mit Leerzeichen oder Tabulator.
+		// Continuation lines start with a space or tab.
 		$ics = preg_replace( '/\r?\n[ \t]/', '', $ics );
-		// strtok statt preg_split: braucht auch bei Millionen Zeilen kaum Speicher.
+		// strtok instead of preg_split: needs hardly any memory even for millions of lines.
 		for ( $line = strtok( $ics, "\n" ); false !== $line; $line = strtok( "\n" ) ) {
 			$line  = self::to_utf8( rtrim( $line, "\r" ) );
 			$upper = strtoupper( rtrim( $line ) );
@@ -90,12 +90,12 @@ class CEI_Ics_Parser {
 		);
 	}
 
-	/** Entfernt Steuerzeichen ausser Tabulator und Zeilenumbruch. PHP wirft bei NUL-Bytes sonst Fehler. */
+	/** Removes control characters except tab and line break. PHP would otherwise throw errors on NUL bytes. */
 	public static function strip_control( string $text ): string {
 		return (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $text );
 	}
 
-	/** Ältere Programme speichern in Windows-Kodierung statt UTF-8. */
+	/** Older programs save in Windows encoding instead of UTF-8. */
 	private static function to_utf8( string $line ): string {
 		if ( preg_match( '//u', $line ) ) {
 			return $line;
@@ -105,7 +105,7 @@ class CEI_Ics_Parser {
 	}
 
 	private function read_property( string $line, array &$props ) {
-		// Name;PARAM=Wert;PARAM="Wert:mit;Zeichen":Inhalt
+		// NAME;PARAM=value;PARAM="value:with;characters":content
 		if ( ! preg_match( '/^([A-Za-z0-9-]+)((?:;[^=:;]+=(?:"[^"]*"|[^";:])*)*):(.*)$/s', $line, $m ) ) {
 			return;
 		}
@@ -133,7 +133,6 @@ class CEI_Ics_Parser {
 		}
 		$end = $this->end( $props, $start, $title );
 
-
 		return array(
 			'uid'          => '' !== $uid ? $uid : 'cei-' . md5( $title . '|' . $start->format( self::FORMAT ) ),
 			'title'        => $title,
@@ -146,13 +145,13 @@ class CEI_Ics_Parser {
 		);
 	}
 
-	/** Spätestes Datum der Serie, Y-m-d. null, wenn es unbekannt oder unbegrenzt ist. */
+	/** Latest date of the series, Y-m-d. null if unknown or unlimited. */
 	private function series_until( array $props, DateTimeImmutable $start ) {
 		if ( isset( $props['RDATE'] ) ) {
 			return null;
 		}
 		if ( ! isset( $props['RRULE'] ) ) {
-			// Einzelne Ausnahme einer Serie: zählt nur für ihren eigenen Tag.
+			// Single exception of a series: only counts for its own day.
 			return isset( $props['RECURRENCE-ID'] ) ? $start->format( 'Y-m-d' ) : null;
 		}
 		$rule = strtoupper( $props['RRULE']['value'] );
@@ -170,7 +169,7 @@ class CEI_Ics_Parser {
 			|| ! isset( $units[ $freq[1] ] ) ) {
 			return null;
 		}
-		// Nur einfache Regeln: Andere überspringen Zeiträume und enden später als berechnet.
+		// Simple rules only: others skip periods and end later than calculated.
 		if ( preg_match( 'WEEKLY' === $freq[1] ? '/;BY(?!DAY=)/' : '/;BY/', ";$rule" )
 			|| ( in_array( $freq[1], array( 'MONTHLY', 'YEARLY' ), true ) && (int) $start->format( 'j' ) > 28 ) ) {
 			return null;
@@ -190,7 +189,7 @@ class CEI_Ics_Parser {
 		if ( ! $end && isset( $props['DURATION'] ) ) {
 			try {
 				$interval = new DateInterval( ltrim( trim( $props['DURATION']['value'] ), '+' ) );
-				// Tage zählen nach Kalender, Stunden nach verstrichener Zeit (wichtig bei der Zeitumstellung).
+				// Days follow the calendar, hours follow elapsed time (matters when the clocks change).
 				$end = $start->modify( "+{$interval->d} days" )->setTimezone( new DateTimeZone( 'UTC' ) )
 					->modify( "+{$interval->h} hours +{$interval->i} minutes +{$interval->s} seconds" )->setTimezone( $this->site_zone );
 			} catch ( Throwable $e ) {
@@ -198,9 +197,9 @@ class CEI_Ics_Parser {
 			}
 		}
 		if ( ! $all_day ) {
-			return $end ? $end : $start;
+			return $end ?: $start;
 		}
-		// Ganztägig: Das Ende im Kalender ist der Tag NACH dem letzten Tag.
+		// All-day: the end in the calendar is the day AFTER the last day.
 		if ( ! $end || $end <= $start ) {
 			$end = $start->modify( '+1 day' );
 		}
@@ -229,7 +228,7 @@ class CEI_Ics_Parser {
 
 	private function zone( string $id, string $title ): DateTimeZone {
 		$known = self::WINDOWS_ZONES + self::ZONE_ABBREVIATIONS;
-		$name  = isset( $known[ $id ] ) ? $known[ $id ] : $id;
+		$name  = $known[ $id ] ?? $id;
 		try {
 			return new DateTimeZone( $name );
 		} catch ( Throwable $e ) {

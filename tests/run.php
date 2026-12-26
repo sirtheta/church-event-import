@@ -1,5 +1,5 @@
 <?php
-/** Tests der Kalender-Logik ohne WordPress. Aufruf: php tests/run.php */
+/** Tests of the calendar logic without WordPress. Usage: php tests/run.php */
 error_reporting(E_ALL);
 set_error_handler(function ($no, $msg, $file, $line) {
     throw new ErrorException($msg, 0, $no, $file, $line);
@@ -179,7 +179,7 @@ test('Ende von Serien mit COUNT und von einzelnen Ausnahmen', function () {
     same('2027-01-11', $until('FREQ=DAILY;INTERVAL=2;COUNT=5'));
     same('2027-05-03', $until('FREQ=MONTHLY;COUNT=5'));
     same('2031-01-03', $until('FREQ=YEARLY;COUNT=5'));
-    // Nicht jeder Monat hat einen 31.: Ende unbekannt, also lieber melden.
+    // Not every month has a 31st: end unknown, so better report it.
     same(null, $until('FREQ=MONTHLY;COUNT=5', '20270131T093000'));
     same(null, $until('FREQ=YEARLY;COUNT=5', '20280229T093000'));
     same(null, $until('FREQ=DAILY;BYMONTH=1;COUNT=50'));
@@ -230,7 +230,7 @@ test('fruehere Termine und Serien-UIDs werden getrennt geliefert', function () {
     same([['alt'], ['s'], []], [array_column($r['earlier'], 'uid'), $r['series_uids'], $r['events']]);
 });
 
-/* ---------- Abgleich ---------- */
+/* ---------- Matching ---------- */
 function known(array $o = []): array {
     return $o + ['post_id' => 7, 'uid' => 'u1', 'source' => 'S', 'title' => 'Gottesdienst Berg', 'start' => '2027-01-03 09:30', 'end' => '2027-01-03 11:00',
         'cal_title' => 'GD Berg', 'cal_start' => '2027-01-03 09:30', 'cal_end' => '2027-01-03 11:00'];
@@ -250,7 +250,7 @@ test('gleiche Kalenderwerte sind unveraendert, auch nach Bearbeitung in WordPres
 });
 test('geaenderte Zeit und geaenderter Titel werden erkannt', function () {
     $r = match_rows([ev(['end' => '2027-01-03 12:00'])], [known()]);
-    same(['changed', 7, '2027-01-03 11:00'], [$r[0]['status'], $r[0]['post_id'], $r[0]['old']['end']]);
+    same(['changed', 7, '2027-01-03 11:00'], [$r[0]['status'], $r[0]['post_id'], $r[0]['current']['end']]);
     same(['changed'], statuses(match_rows([ev(['title' => 'Neu'])], [known()])));
 });
 test('gleicher Titel und Beginn ohne UID ist vermutlich vorhanden', function () {

@@ -30,7 +30,7 @@ class CEI_Settings {
 		return array_merge( self::defaults(), is_array( $saved ) ? $saved : array() );
 	}
 
-	/** Bereinigt Formularwerte. Ungültige Angaben behalten den bisherigen Wert. */
+	/** Sanitizes form values. Invalid input keeps the previous value. */
 	public static function sanitize( $input ): array {
 		$result = self::get();
 		$input  = is_array( $input ) ? $input : array();
@@ -80,7 +80,7 @@ class CEI_Settings {
 	}
 
 	private static function replacements( $value ): array {
-		// WordPress ruft die Bereinigung beim ersten Speichern zweimal auf, dann ist es schon ein Array.
+		// WordPress sanitizes twice on the first save, then this is already an array.
 		if ( is_array( $value ) ) {
 			return $value;
 		}

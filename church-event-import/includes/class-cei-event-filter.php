@@ -1,16 +1,16 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-/** Wählt die Termine für die Website aus und bereitet ihre Titel auf. */
+/** Selects the events for the website and prepares their titles. */
 class CEI_Event_Filter {
 
 	/**
-	 * @param array[]              $events       Termine aus dem Parser.
-	 * @param string               $keyword      Beginn der Beschreibung.
-	 * @param string               $from         Startdatum, Y-m-d.
-	 * @param array<string,string> $replacements Ganze Wörter im Titel.
+	 * @param array[]              $events       Events from the parser.
+	 * @param string               $keyword      Start of the description.
+	 * @param string               $from         Start date, Y-m-d.
+	 * @param array<string,string> $replacements Whole words in the title.
 	 * @return array{events: array[], earlier: array[], series: string[], series_uids: string[], uids: string[]}
-	 *         «earlier» sind Einzeltermine vor dem Startdatum, «uids» enthält alle Termine und Serien.
+	 *         «earlier» are single events before the start date, «uids» contains all events and series.
 	 */
 	public static function apply( array $events, string $keyword, string $from, array $replacements ): array {
 		$selected    = array();
@@ -66,8 +66,8 @@ class CEI_Event_Filter {
 				},
 				$title
 			);
-			// null bei ungültigem UTF-8: Titel dann unverändert lassen.
-			$title = null === $result ? $title : $result;
+			// null means invalid UTF-8: keep the title as it is.
+			$title = $result ?? $title;
 		}
 		return $title;
 	}

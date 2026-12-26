@@ -8,7 +8,7 @@
 	const body = table.querySelector( 'tbody' );
 	const all = document.getElementById( 'cei-all' );
 	const message = document.getElementById( 'cei-message' );
-	// Kennzeichnet jede Zeile eindeutig, damit doppeltes Absenden keine zweite Veranstaltung anlegt.
+	// Identifies each row, so that submitting twice does not create a second event.
 	let keys = 0;
 	let submitting = false;
 	const field = ( row, name ) => row.querySelector( '[data-field="' + name + '"]' );
@@ -31,11 +31,11 @@
 		const boxes = [ ...body.querySelectorAll( '.cei-select' ) ];
 		const count = boxes.filter( ( box ) => box.checked ).length;
 		document.getElementById( 'cei-count' ).textContent = count + ' ausgewählt';
-		// Löschungen wählt «Alle» nicht aus, sie zählen deshalb hier nicht mit.
+		// «Select all» skips deletions, so they do not count here.
 		const regular = boxes.filter( ( box ) => actionOf( box.closest( '.cei-row' ) ) !== 'trash' );
 		all.checked = regular.length > 0 && regular.every( ( box ) => box.checked );
 		all.indeterminate = count > 0 && ! all.checked;
-		// Beim Verknüpfen bleibt die Veranstaltung unverändert, Eingaben hätten keine Wirkung.
+		// Linking leaves the event unchanged, so input would have no effect.
 		body.querySelectorAll( '.cei-suspected' ).forEach( ( row ) => {
 			row.querySelectorAll( '[data-field]' ).forEach( ( input ) => {
 				input.disabled = actionOf( row ) === 'link';
@@ -85,21 +85,21 @@
 
 	all.addEventListener( 'change', () => {
 		body.querySelectorAll( '.cei-select' ).forEach( ( box ) => {
-			// «Alle» wählt nie Löschungen aus, hebt sie aber auf.
+			// «Select all» never selects deletions, but does deselect them.
 			box.checked = all.checked && actionOf( box.closest( '.cei-row' ) ) !== 'trash';
 		} );
 		refresh();
 	} );
 	body.addEventListener( 'change', refresh );
 
-	// Enter in einem Feld würde sonst sofort veröffentlichen.
+	// Otherwise Enter in a field would publish immediately.
 	form.addEventListener( 'keydown', ( event ) => {
 		if ( event.key === 'Enter' && event.target.tagName === 'INPUT' ) {
 			event.preventDefault();
 		}
 	} );
 
-	// Nach «Zurück» im Browser ist das Formular wieder benutzbar.
+	// Makes the form usable again after «Back» in the browser.
 	window.addEventListener( 'pageshow', () => {
 		submitting = false;
 		form.classList.remove( 'cei-busy' );

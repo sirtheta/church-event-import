@@ -1,5 +1,5 @@
-# Lokales Test-WordPress, nur auf diesem PC erreichbar: http://localhost:8089
-# Theme und Core-Plugin müssen entpackt in .local/ liegen (siehe README.md).
+# Local test WordPress, only reachable on this computer: http://localhost:8089
+# The unpacked theme and core plugin must be in .local/ (see README.md).
 name: cei-test
 services:
   db:

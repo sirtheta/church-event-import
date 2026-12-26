@@ -1,7 +1,7 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-/** Prüft die Zeilen aus der Vorschau und führt sie einzeln aus. */
+/** Validates the rows from the preview and processes them one by one. */
 class CEI_Importer {
 
 	const DONE = array(
@@ -11,11 +11,11 @@ class CEI_Importer {
 	);
 
 	/**
-	 * @param array  $rows   Zeilen aus dem Formular (ungeprüft).
-	 * @param string $status «publish» oder «draft», gilt nur für neue Veranstaltungen.
-	 * @param string $source Kennung des Kalenders oder «file».
-	 * @param callable|null $progress Erhält nach jeder Zeile alle bisherigen Ergebnisse.
-	 * @return array[] Je Zeile ok, title, message, post_id; bei Fehlern auch die bereinigte «row».
+	 * @param array         $rows     Rows from the form (unchecked).
+	 * @param string        $status   «publish» or «draft», only applies to new events.
+	 * @param string        $source   Calendar ID or «file».
+	 * @param callable|null $progress Receives all results so far after each row.
+	 * @return array[] For each row ok, title, message, post_id; on errors also the sanitized «row».
 	 */
 	public static function run( array $rows, string $status, string $source, $progress = null ): array {
 		$locked = CEI_Lock::acquire();
@@ -50,7 +50,7 @@ class CEI_Importer {
 						$entry['post_id'] = CEI_Event_Store::find_by_key( $row['key'] );
 						if ( $entry['post_id'] ) {
 							if ( ! CEI_Event_Store::is_same_row( $entry['post_id'], $row, $status ) ) {
-								// Ohne Schlüssel lässt sich die Zeile bewusst als eigene Veranstaltung anlegen.
+								// Without a key the user can deliberately create the row as a separate event.
 								$row['key']      = '';
 								$row['conflict'] = true;
 								throw new CEI_Exception( 'Aus dieser Zeile entstand bereits die verlinkte Veranstaltung. Die neuen Angaben wurden nicht übernommen. Bitte dort ändern, oder die Zeile unten anwählen, um eine zusätzliche Veranstaltung anzulegen.' );
@@ -82,7 +82,7 @@ class CEI_Importer {
 				$entry['message'] = $e->getMessage();
 				$entry['row']     = $row;
 			} catch ( Throwable $e ) {
-				// Zum Beispiel ein Fehler in einem anderen Plugin. Die übrigen Zeilen sollen trotzdem laufen.
+				// For example an error in another plugin. The remaining rows should still run.
 				error_log( 'Veranstaltungs-Import: ' . $e );
 				$entry['ok']      = false;
 				$entry['message'] = 'Unerwarteter Fehler. Einzelheiten stehen im Fehlerprotokoll der Website. Die Zeile kann nochmals übernommen werden.';

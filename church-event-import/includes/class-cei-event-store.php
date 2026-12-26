@@ -1,7 +1,7 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-/** Liest und schreibt Veranstaltungen des Themes. Nur diese Klasse kennt dessen Felder. */
+/** Reads and writes the events of the theme. Only this class knows its fields. */
 class CEI_Event_Store {
 
 	const POST_TYPE = 'event';
@@ -13,7 +13,7 @@ class CEI_Event_Store {
 	const ROW       = '_cei_row';
 	const STATUSES  = array( 'publish', 'draft', 'pending', 'future', 'private' );
 
-	/** Feste Werte, wie sie die Desktop-App (GenerateXML.cs) geschrieben hat. */
+	/** Fixed values as written by the desktop app (GenerateXML.cs). */
 	const FIXED_FIELDS = array(
 		'imic_strict_no_sidebar'                 => '0',
 		'imic_sidebar_columns_layout'            => '3',
@@ -48,7 +48,7 @@ class CEI_Event_Store {
 		return $type && current_user_can( $type->cap->publish_posts );
 	}
 
-	/** Alle verwalteten Veranstaltungen sowie nicht verwaltete ab dem Startdatum. */
+	/** All managed events, plus unmanaged ones from the start date on. */
 	public static function get_existing( string $from ): array {
 		$posts = get_posts(
 			array(
@@ -116,7 +116,7 @@ class CEI_Event_Store {
 					'post_title'   => $row['title'],
 					'post_content' => $row['content'],
 					'meta_input'   => $meta,
-					// Schon hier, damit die Kategorie auch steht, falls danach ein anderes Plugin abbricht.
+					// Set here already, so the category exists even if another plugin fails afterwards.
 					'tax_input'    => array( self::TAXONOMY => array( $term ) ),
 				)
 			),
@@ -125,16 +125,16 @@ class CEI_Event_Store {
 		if ( is_wp_error( $id ) ) {
 			throw new CEI_Exception( $id->get_error_message() );
 		}
-		// tax_input wirkt nur mit dem Recht, Kategorien zuzuweisen.
+		// tax_input only works with the permission to assign categories.
 		self::set_category( $id, $term );
 		return $id;
 	}
 
-	/** Übernimmt nur Titel und Zeiten. @throws CEI_Exception */
+	/** Only updates title and times. @throws CEI_Exception */
 	public static function update( array $row, string $source ): int {
 		$id     = self::managed_post( $row );
 		$known  = (string) get_post_meta( $id, self::SOURCE, true );
-		$source = 'file' === $source && '' !== $known ? $known : $source; // Ein Datei-Import löst die Zuordnung zum Link nicht.
+		$source = 'file' === $source && '' !== $known ? $known : $source; // A file import does not remove the assignment to the link.
 		$result = wp_update_post(
 			wp_slash(
 				array(
@@ -151,7 +151,7 @@ class CEI_Event_Store {
 		return $id;
 	}
 
-	/** Verbindet eine früher importierte Veranstaltung mit dem Kalendertermin. @throws CEI_Exception */
+	/** Connects a previously imported event with the calendar event. @throws CEI_Exception */
 	public static function link( array $row, string $source ): int {
 		$id  = self::event_post( $row['post_id'] );
 		$uid = (string) get_post_meta( $id, self::UID, true );
@@ -161,7 +161,7 @@ class CEI_Event_Store {
 		if ( '' === $row['uid'] || '' !== $uid || self::find( self::UID, $row['uid'] ) ) {
 			throw new CEI_Exception( 'Der Termin oder die Veranstaltung ist bereits verknüpft.' );
 		}
-		// Das Ende der Website merken: Weicht es vom Kalender ab, erscheint der Termin danach als «Geändert».
+		// Remember the end from the website: if it differs from the calendar, the event then shows up as «Geändert».
 		$row['cal']['end'] = self::time( $id, 'imic_event_end_dt' );
 		foreach ( self::link_fields( $row, $source ) as $key => $value ) {
 			update_post_meta( $id, $key, wp_slash( $value ) );
@@ -177,7 +177,7 @@ class CEI_Event_Store {
 			return $post->ID; // Doppelt gesendet.
 		}
 		$id = self::managed_post( $row );
-		// Ist der Papierkorb abgeschaltet, würde WordPress endgültig löschen.
+		// If the trash is disabled, WordPress would delete permanently.
 		if ( ! apply_filters( 'cei_trash_enabled', (bool) EMPTY_TRASH_DAYS ) ) {
 			throw new CEI_Exception( 'Der Papierkorb ist auf dieser Website abgeschaltet. Bitte die Veranstaltung von Hand löschen.' );
 		}
@@ -203,12 +203,12 @@ class CEI_Event_Store {
 		return $id;
 	}
 
-	/** Veranstaltung, die aus genau dieser Zeile der Vorschau entstanden ist, sonst 0. */
+	/** Event created from exactly this row of the preview, otherwise 0. */
 	public static function find_by_key( string $key ): int {
 		return '' !== $key ? self::find( self::KEY, $key ) : 0;
 	}
 
-	/** Wurde die Veranstaltung mit genau diesen Angaben angelegt? Ergänzt dann eine fehlende Kategorie. @throws CEI_Exception */
+	/** Was the event created with exactly these values? If so, adds a missing category. @throws CEI_Exception */
 	public static function is_same_row( int $id, array $row, string $status ): bool {
 		if ( (string) get_post_meta( $id, self::ROW, true ) !== self::fingerprint( $row, $status ) ) {
 			return false;
@@ -239,7 +239,7 @@ class CEI_Event_Store {
 				'fields'      => 'ids',
 				'meta_key'    => $meta_key,
 				'meta_value'  => $value,
-				// Immer frisch aus der Datenbank: Ein gleichzeitiger Import kann eben erst fertig geworden sein.
+				// Always fresh from the database: a parallel import may have just finished.
 				'cache_results' => false,
 			)
 		);

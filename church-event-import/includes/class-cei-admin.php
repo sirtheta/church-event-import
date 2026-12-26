@@ -1,14 +1,14 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-/** Seiten und Formulare im WordPress-Admin. */
+/** Pages and forms in the WordPress admin area. */
 class CEI_Admin {
 
 	const PAGE       = 'cei-import';
 	const SETTINGS   = 'cei-settings';
 	const CAPABILITY = 'edit_others_posts';
 
-	/** Mehr Zeilen überfordern Browser und Speicher. */
+	/** More rows are too much for browser and memory. */
 	const MAX_ROWS = 2000;
 
 	const STATUS_LABELS = array(
@@ -71,7 +71,7 @@ class CEI_Admin {
 			ignore_user_abort( true );
 			$saved = 0;
 			$save  = function ( array $results ) use ( $rows, $source, &$saved ) {
-				// Zwischenstand höchstens einmal pro Sekunde, damit nach einem Abbruch ein Bericht bleibt.
+				// Save progress at most once per second, so a report remains if the import is interrupted.
 				if ( time() > $saved ) {
 					$saved = time();
 					self::save_results( $results, count( $rows ), $source );
@@ -111,7 +111,7 @@ class CEI_Admin {
 		$error    = '';
 
 		if ( ! $_POST && isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] ) {
-			// PHP verwirft das ganze Formular, wenn es grösser als post_max_size ist.
+			// PHP discards the whole form if it is larger than post_max_size.
 			$error = CEI_Calendar_Source::too_large_message();
 		} elseif ( isset( $_POST['cei_load'] ) ) {
 			check_admin_referer( 'cei_load' );
@@ -151,7 +151,7 @@ class CEI_Admin {
 
 	private static function build_preview( bool $is_file, string $from, array $settings ): array {
 		if ( $is_file ) {
-			$ics    = CEI_Calendar_Source::read_upload( isset( $_FILES['ics'] ) ? $_FILES['ics'] : array() );
+			$ics    = CEI_Calendar_Source::read_upload( $_FILES['ics'] ?? array() );
 			$source = null;
 		} else {
 			if ( '' === $settings['url'] ) {
@@ -165,14 +165,14 @@ class CEI_Admin {
 		if ( count( $filtered['events'] ) > self::MAX_ROWS ) {
 			throw new CEI_Exception( sprintf( 'Der Kalender enthält mehr als %d passende Termine. Bitte ein späteres Startdatum wählen.', self::MAX_ROWS ) );
 		}
-		// Termine mit unlesbarem Beginn stehen noch im Kalender und gelten nicht als gelöscht.
+		// Events with an unreadable start are still in the calendar and do not count as deleted.
 		$filtered['uids'] = array_merge( $filtered['uids'], $parsed['unreadable'] );
 
 		return array(
 			'rows'     => CEI_Matcher::match( $filtered, CEI_Event_Store::get_existing( $from ), $from, $source ),
 			'warnings' => $parsed['warnings'],
 			'series'   => $filtered['series'],
-			'source'   => null === $source ? 'file' : $source,
+			'source'   => $source ?? 'file',
 		);
 	}
 
@@ -273,7 +273,6 @@ class CEI_Admin {
 					'raw_start' => "$today 09:30",
 					'raw_end'   => "$today 12:00",
 					'post_id'   => 0,
-					'old'       => null,
 					'current'   => null,
 				),
 				$settings
@@ -311,7 +310,7 @@ class CEI_Admin {
 		if ( ! empty( $row['key'] ) ) {
 			$data['key'] = $row['key'];
 		}
-		// Nach einem Fehler sind die Zeilen wieder angewählt, ausser es geht um eine Löschung.
+		// After an error the rows are selected again, except for deletions.
 		$checked = ( 'new' === $status && empty( $row['conflict'] ) ) || ( ! empty( $row['retry'] ) && 'trash' !== $actions[ $status ] );
 		$current = $row['current'];
 		?>
@@ -351,7 +350,7 @@ class CEI_Admin {
 						<small>In WordPress: <?php echo esc_html( $current['title'] ); ?></small>
 					<?php endif; ?>
 					<?php if ( $with_all ) : ?>
-						<textarea data-field="content" rows="2" aria-label="Text" placeholder="Text (optional)"><?php echo esc_textarea( isset( $row['content'] ) ? $row['content'] : '' ); ?></textarea>
+						<textarea data-field="content" rows="2" aria-label="Text" placeholder="Text (optional)"><?php echo esc_textarea( $row['content'] ?? '' ); ?></textarea>
 					<?php endif; ?>
 				</td>
 				<td>
@@ -371,8 +370,8 @@ class CEI_Admin {
 			<?php endif; ?>
 			<td>
 				<?php if ( $with_all ) : ?>
-					<?php self::select( 'location', 'Ort', $settings['locations'], isset( $row['location'] ) ? $row['location'] : '' ); ?>
-					<?php self::select( 'category', 'Kategorie', $settings['categories'], isset( $row['category'] ) ? $row['category'] : '' ); ?>
+					<?php self::select( 'location', 'Ort', $settings['locations'], $row['location'] ?? '' ); ?>
+					<?php self::select( 'category', 'Kategorie', $settings['categories'], $row['category'] ?? '' ); ?>
 				<?php else : ?>
 					<small>bleibt wie in WordPress</small>
 				<?php endif; ?>
@@ -397,7 +396,7 @@ class CEI_Admin {
 		return $date->format( 'd.m.Y H:i' );
 	}
 
-	/** Zeigt den letzten Bericht. Liefert fehlgeschlagene Zeilen samt Eingaben zum Wiederholen, sonst null. */
+	/** Shows the last report. Returns failed rows with their input for a retry, otherwise null. */
 	private static function render_results() {
 		$saved = get_transient( self::results_key() );
 		if ( ! is_array( $saved ) || ! isset( $saved['entries'], $saved['total'], $saved['source'] ) ) {
@@ -454,7 +453,6 @@ class CEI_Admin {
 				'raw_title' => $row['cal']['title'],
 				'raw_start' => $row['cal']['start'],
 				'raw_end'   => $row['cal']['end'],
-				'old'       => null,
 				'current'   => null,
 				'retry'     => empty( $row['conflict'] ),
 			) + $row;
@@ -466,7 +464,7 @@ class CEI_Admin {
 		printf( '<div class="notice notice-%s"><p>%s</p></div>', esc_attr( $type ), esc_html( $message ) );
 	}
 
-	/* ---------- Einstellungen ---------- */
+	/* ---------- Settings ---------- */
 
 	public static function render_settings() {
 		if ( ! current_user_can( 'manage_options' ) ) {

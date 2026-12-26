@@ -1,16 +1,16 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-/** Vergleicht Kalendertermine mit den vorhandenen Veranstaltungen. */
+/** Compares calendar events with the existing events on the website. */
 class CEI_Matcher {
 
 	/**
-	 * @param array       $filtered Ergebnis von CEI_Event_Filter::apply().
-	 * @param array[]     $existing Veranstaltungen aus dem Speicher.
-	 * @param string      $from     Startdatum, Y-m-d.
-	 * @param string|null $source   Kennung des Kalender-Links; null bei Datei-Upload.
-	 * @return array[] Zeilen für die Vorschau. «title», «start» und «end» sind die vorgeschlagenen Werte,
-	 *                 «raw_…» die Kalenderwerte, «old» die zuletzt bekannten Kalenderwerte, «current» die Werte in WordPress.
+	 * @param array       $filtered Result of CEI_Event_Filter::apply().
+	 * @param array[]     $existing Events from the event store.
+	 * @param string      $from     Start date, Y-m-d.
+	 * @param string|null $source   ID of the calendar link; null for a file upload.
+	 * @return array[] Rows for the preview. «title», «start» and «end» are the suggested values,
+	 *                 «raw_…» the calendar values, «current» the values in WordPress.
 	 */
 	public static function match( array $filtered, array $existing, string $from, $source ): array {
 		$by_uid    = array();
@@ -28,7 +28,7 @@ class CEI_Matcher {
 		foreach ( $filtered['events'] as $event ) {
 			$key = self::key( $event['title'], $event['start'] );
 			if ( isset( $series[ $event['uid'] ] ) && isset( $by_uid[ $event['uid'] ] ) ) {
-				continue; // Wird unten als Serie gemeldet.
+				continue; // Reported as a series below.
 			}
 			if ( isset( $by_uid[ $event['uid'] ] ) ) {
 				$rows[] = self::known_row( $event, $by_uid[ $event['uid'] ] );
@@ -39,9 +39,9 @@ class CEI_Matcher {
 			}
 		}
 
-		// Vor das Startdatum verschoben, auf der Website aber noch am späteren Datum.
+		// Moved before the start date, but still at the later date on the website.
 		foreach ( $filtered['earlier'] as $event ) {
-			$post = isset( $by_uid[ $event['uid'] ] ) ? $by_uid[ $event['uid'] ] : null;
+			$post = $by_uid[ $event['uid'] ] ?? null;
 			if ( $post && $post['cal_start'] >= $from && ! isset( $series[ $event['uid'] ] ) ) {
 				$rows[] = self::known_row( $event, $post );
 			}
@@ -61,7 +61,7 @@ class CEI_Matcher {
 		return $rows;
 	}
 
-	/** Bekannter Termin: Was im Kalender gleich blieb, behält den Wert aus WordPress. */
+	/** Known event: whatever is unchanged in the calendar keeps its value from WordPress. */
 	private static function known_row( array $event, array $post ): array {
 		$changed = array(
 			'title' => $post['cal_title'] !== $event['raw_title'],
@@ -77,7 +77,7 @@ class CEI_Matcher {
 		return $row;
 	}
 
-	/** Zeile nur aus gespeicherten Werten, weil der Kalender keinen passenden Einzeltermin mehr hat. */
+	/** Row from stored values only, because the calendar no longer has a matching single event. */
 	private static function stored_row( string $status, array $post ): array {
 		return self::row(
 			$status,
@@ -103,11 +103,6 @@ class CEI_Matcher {
 			'raw_start' => $event['start'],
 			'raw_end'   => $event['end'],
 			'post_id'   => $post ? $post['post_id'] : 0,
-			'old'       => $post ? array(
-				'title' => $post['cal_title'],
-				'start' => $post['cal_start'],
-				'end'   => $post['cal_end'],
-			) : null,
 			'current'   => $post ? array(
 				'title' => $post['title'],
 				'start' => $post['start'],

@@ -1,5 +1,5 @@
 <?php
-/** Kleiner Server für integration.php: r = weiterleiten, n = Bytes, z = wie oft komprimiert. */
+/** Small server for integration.php: r = redirect, n = bytes, z = how many times compressed. */
 if ( isset( $_GET['r'] ) ) {
 	header( 'Location: /' );
 	http_response_code( 302 );

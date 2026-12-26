@@ -1,5 +1,5 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-/** Fehler mit einer Meldung, die dem Benutzer angezeigt werden darf. */
+/** Error with a message that may be shown to the user. */
 class CEI_Exception extends Exception {}

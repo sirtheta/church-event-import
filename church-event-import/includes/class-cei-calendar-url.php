@@ -1,21 +1,21 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-/** Macht aus einem Nextcloud-Teilen-Link die Adresse des ICS-Exports. */
+/** Turns a Nextcloud share link into the address of the ICS export. */
 class CEI_Calendar_Url {
 
-	/** @throws CEI_Exception Bei ungültiger oder unsicherer Adresse. */
+	/** @throws CEI_Exception If the address is invalid or insecure. */
 	public static function to_export_url( string $url ): string {
 		$url   = preg_replace( '#^webcals?://#i', 'https://', trim( $url ) );
 		$parts = parse_url( $url );
-		if ( ! $parts || empty( $parts['host'] ) || 'https' !== strtolower( isset( $parts['scheme'] ) ? $parts['scheme'] : '' ) ) {
+		if ( ! $parts || empty( $parts['host'] ) || 'https' !== strtolower( $parts['scheme'] ?? '' ) ) {
 			throw new CEI_Exception( 'Bitte eine vollständige Adresse angeben, die mit https:// beginnt.' );
 		}
 		if ( isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
 			throw new CEI_Exception( 'Die Adresse darf keine Zugangsdaten enthalten. Bitte den öffentlichen Link des Kalenders verwenden.' );
 		}
 
-		$path = isset( $parts['path'] ) ? $parts['path'] : '';
+		$path = $parts['path'] ?? '';
 		if ( preg_match( '#^(.*?)(?:/index\.php)?/apps/calendar/(?:p|embed)/([A-Za-z0-9]+)(?:/.*)?$#', $path, $m )
 			|| preg_match( '#^(.*?)/remote\.php/dav/public-calendars/([A-Za-z0-9]+)/?$#', $path, $m ) ) {
 			$port = isset( $parts['port'] ) ? ':' . $parts['port'] : '';
