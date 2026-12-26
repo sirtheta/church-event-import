@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/sirtheta/church-event-import/compare/v1.1.1...v1.1.2) (2026-12-26)
+
+
+### Miscellaneous Chores
+
+* release 1.1.2 ([41edd23](https://github.com/sirtheta/church-event-import/commit/41edd2340522bf008c5cffeac59067b0b6cadd5b))
+
 ## [1.1.1](https://github.com/sirtheta/church-event-import/compare/v1.1.0...v1.1.1) (2026-12-26)
 
 
