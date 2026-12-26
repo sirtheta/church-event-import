@@ -4,8 +4,7 @@ Lädt Termine aus einem Nextcloud-Kalender (oder einer ICS-Datei) und legt sie n
 einer Vorschau als Veranstaltungen des Themes **Adore Church** an. Ersetzt den Weg
 über die Desktop-App, das ZIP und WP All Import.
 
-Voraussetzungen: WordPress ab 6.0, PHP ab 7.4, Theme Adore Church mit aktivem Plugin `adorechurch-core`
-(die dem Theme 3.9.6 beiliegende Version braucht selbst WordPress ab 6.5).
+Voraussetzungen: WordPress ab 7.2, PHP ab 8.5, Theme Adore Church mit aktivem Plugin `adorechurch-core`.
 
 ## Einrichten
 

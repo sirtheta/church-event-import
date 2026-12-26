@@ -17,7 +17,7 @@ Serienterminen, Schreiben nach Nextcloud, Änderungen an der Desktop-App.
 ## Rahmenbedingungen
 
 - Eigenständiges Plugin in `church-event-import/`, ohne externe Bibliotheken.
-- Annahme: WordPress ab 6.0, PHP ab 7.4. Die Website läuft mit PHP 8.5.
+- WordPress ab 7.2 und PHP ab 8.5, wie auf der Website.
 - Oberfläche auf Deutsch.
 - Zieltyp `event`, Taxonomie `event-category`. Fehlt eines davon, zeigt das
   Plugin eine Fehlermeldung und sperrt den Import.

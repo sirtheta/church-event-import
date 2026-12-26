@@ -10,12 +10,6 @@ function check( $name, $expected, $actual ) {
 	$GLOBALS['cei_fail']++;
 	echo "FAIL  $name\n      erwartet " . wp_json_encode( $expected ) . ', erhalten ' . wp_json_encode( $actual ) . "\n";
 }
-/** Needed up to PHP 8.0, deprecated since 8.5. */
-function open_method( ReflectionMethod $method ) {
-	if ( PHP_VERSION_ID < 80100 ) {
-		$method->setAccessible( true );
-	}
-}
 function row( array $o = array() ) {
 	return $o + array(
 		'action' => 'create', 'uid' => 'it-1', 'title' => 'Gottesdienst "Berg" & Tal \\o/', 'content' => "Zeile 1\n<strong>fett</strong><script>x</script>",
@@ -47,8 +41,8 @@ check( 'angelegt', true, $r['ok'] );
 $post = get_post( $id );
 check( 'Typ und Status', array( 'event', 'draft' ), array( $post->post_type, $post->post_status ) );
 check( 'Titel mit Sonderzeichen', 'Gottesdienst "Berg" & Tal \\o/', html_entity_decode( $post->post_title ) );
-$text = $post->post_content; // Older WordPress versions keep the content of <script> as text.
-check( 'Text bereinigt', true, 0 === strpos( $text, "Zeile 1\n<strong>fett</strong>" ) && false === stripos( $text, '<script' ) );
+$text = $post->post_content;
+check( 'Text bereinigt', "Zeile 1\n<strong>fett</strong>", $text );
 check( 'Kategorie', array( 'Gottesdienst' ), wp_get_object_terms( $id, 'event-category', array( 'fields' => 'names' ) ) );
 
 preg_match_all( '/WriteElementString\("((?:_|imic_|adore_)\w+)", (.+?)\);/', file_get_contents( '/fixtures/GenerateXML.cs' ), $m, PREG_SET_ORDER );
@@ -102,7 +96,6 @@ check( 'nach Papierkorb wieder neu möglich', true, $r['ok'] );
 
 /* Preview: values survive the way through the HTML */
 $render = new ReflectionMethod( 'CEI_Admin', 'render_row' );
-open_method( $render );
 $raw = 'A &amp; "B" <i> \'C\'';
 ob_start();
 $render->invoke( null, array( 'status' => 'new', 'uid' => 'x', 'title' => $raw, 'raw_title' => $raw, 'start' => '2031-01-05 09:30', 'end' => '2031-01-05 11:00', 'raw_start' => '2031-01-05 09:30', 'raw_end' => '2031-01-05 11:00', 'post_id' => 0, 'current' => null ), CEI_Settings::get() );
@@ -269,7 +262,6 @@ unset( $GLOBALS['wp_filter']['pre_http_request'] );
 add_filter( 'http_request_host_is_external', $open );
 add_filter( 'http_allowed_safe_ports', $ports );
 $request = new ReflectionMethod( 'CEI_Calendar_Source', 'request' );
-open_method( $request );
 $size = function ( $query ) use ( $request ) {
 	$r = $request->invoke( null, "http://127.0.0.1:9911/?$query" );
 	return is_wp_error( $r ) ? $r->get_error_message() : strlen( wp_remote_retrieve_body( $r ) );
@@ -289,7 +281,6 @@ function preview( $vevents ) {
 	$GLOBALS['response']['body']     = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{$vevents}END:VCALENDAR";
 	$GLOBALS['response']['response'] = array( 'code' => 200, 'message' => 'OK' );
 	$build = new ReflectionMethod( 'CEI_Admin', 'build_preview' );
-	open_method( $build );
 	$settings = array( 'url' => 'https://example.org/apps/calendar/p/T1' ) + CEI_Settings::get();
 	try {
 		$p = $build->invoke( null, false, '2031-01-01', $settings );
@@ -298,7 +289,6 @@ function preview( $vevents ) {
 	}
 	ob_start();
 	$render = new ReflectionMethod( 'CEI_Admin', 'render_table' );
-	open_method( $render );
 	$render->invoke( null, $p, $settings );
 	return array( $p, ob_get_clean() );
 }
@@ -332,7 +322,6 @@ function page() {
 	return ob_get_clean();
 }
 $save = new ReflectionMethod( 'CEI_Admin', 'save_results' );
-open_method( $save );
 $rs = CEI_Importer::run( array( row( array( 'uid' => 'rep-1', 'key' => 'rep-1' ) ), row( array( 'uid' => 'rep-2', 'key' => 'rep-2', 'title' => 'Mein "Titel" <b>', 'content' => 'Mein Text', 'location' => 'Expohalle Thun', 'end' => '2030-01-01 10:00' ) ) ), 'draft', md5( 'q' ) );
 $save->invoke( null, $rs, 2, md5( 'q' ) );
 $html = page();

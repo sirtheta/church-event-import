@@ -5,8 +5,8 @@
  * x-release-please-start-version
  * Version:           1.1.1
  * x-release-please-end
- * Requires at least: 6.0
- * Requires PHP:      7.4
+ * Requires at least: 7.2
+ * Requires PHP:      8.5
  * Author:            nemicomp
  * License:           MIT
  * Update URI:        https://github.com/sirtheta/church-event-import

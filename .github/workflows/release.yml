@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
 
       # Before the release, so that errors here do not leave a release without the ZIP.
-      - run: php tests/run.php
+      - run: docker run --rm -v "$PWD:/app:ro" php:8.5-cli php /app/tests/run.php
       - run: git archive --format=zip -o church-event-import.zip HEAD church-event-import
 
       - uses: googleapis/release-please-action@v5

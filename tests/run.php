@@ -164,9 +164,7 @@ test('unlesbarer Termin bleibt als vorhanden bekannt', function () {
 });
 test('viele Leerzeilen brauchen wenig Speicher', function () {
     $ics = "BEGIN:VCALENDAR\r\n" . str_repeat("\n", 4000000) . "END:VCALENDAR";
-    if (function_exists('memory_reset_peak_usage')) {
-        memory_reset_peak_usage();
-    }
+    memory_reset_peak_usage();
     $before = memory_get_usage();
     same([], parse($ics)['events']);
     same(true, memory_get_peak_usage() - $before < 40 * 1024 * 1024);
