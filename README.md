@@ -63,8 +63,8 @@ Aufbau und Entscheide stehen in [docs/design.md](docs/design.md). `tests/fixture
 Desktop-App [EventXMLGenerator](https://github.com/sirtheta/EventXMLGenerator) und dient dem Feldvergleich im Test.
 
 ```
-php tests/run.php                  # Kalender-Logik, ohne WordPress
-python build.py                    # erstellt dist/church-event-import.zip
+php tests/run.php    # Kalender-Logik, ohne WordPress
+git archive --format=zip -o church-event-import.zip HEAD church-event-import    # ZIP aus dem letzten Commit
 ```
 
 ### Release

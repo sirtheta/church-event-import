@@ -1,5 +1,5 @@
-# Pflegt über Release Please einen Release-PR. Wird er gemergt, entsteht das
-# GitHub-Release mit church-event-import.zip als Download.
+# Maintains a release PR with Release Please. Merging it creates the GitHub release
+# with church-event-import.zip as download.
 name: Release
 
 on:
@@ -19,16 +19,16 @@ jobs:
         with:
           persist-credentials: false
 
-      # Vor dem Release, damit Fehler hier kein Release ohne ZIP hinterlassen.
+      # Before the release, so that errors here do not leave a release without the ZIP.
       - run: php tests/run.php
-      - run: python3 build.py
+      - run: git archive --format=zip -o church-event-import.zip HEAD church-event-import
 
       - uses: googleapis/release-please-action@v5
         id: release
 
-      - name: ZIP an das Release hängen
+      - name: Attach the ZIP to the release
         if: ${{ steps.release.outputs.release_created == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag_name }}
-        run: gh release upload "$TAG" dist/church-event-import.zip --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" church-event-import.zip --clobber --repo "$GITHUB_REPOSITORY"

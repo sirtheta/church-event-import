@@ -1,9 +1,9 @@
-# Lizenzpflichtige Theme-Dateien und Website-Backups
+# Licensed theme files and website backups
 .local/
 themeforest-*.zip
 *.sql
 *.sql.gz
 *.wpress
 
-# Erzeugt von build.py
-dist/
+# Built plugin
+church-event-import.zip
