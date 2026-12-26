@@ -3,7 +3,7 @@
  * Plugin Name:       Veranstaltungs-Import
  * Description:       Lädt Termine aus einem Nextcloud-Kalender oder einer ICS-Datei und legt sie nach Prüfung als Veranstaltungen des Themes Adore Church an.
  * x-release-please-start-version
- * Version:           1.1.1
+ * Version:           1.1.2
  * x-release-please-end
  * Requires at least: 7.2
  * Requires PHP:      8.5
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CEI_VERSION', '1.1.1' ); // x-release-please-version
+define( 'CEI_VERSION', '1.1.2' ); // x-release-please-version
 define( 'CEI_FILE', __FILE__ );
 
 foreach ( array( 'exception', 'ics-parser', 'event-filter', 'matcher', 'calendar-url', 'settings', 'calendar-source', 'event-store', 'lock', 'importer', 'updater', 'admin' ) as $cei_name ) {
