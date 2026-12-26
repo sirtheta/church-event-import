@@ -1,0 +1,34 @@
+# Pflegt über Release Please einen Release-PR. Wird er gemergt, entsteht das
+# GitHub-Release mit church-event-import.zip als Download.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Vor dem Release, damit Fehler hier kein Release ohne ZIP hinterlassen.
+      - run: php tests/run.php
+      - run: python3 build.py
+
+      - uses: googleapis/release-please-action@v5
+        id: release
+
+      - name: ZIP an das Release hängen
+        if: ${{ steps.release.outputs.release_created == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: gh release upload "$TAG" dist/church-event-import.zip --clobber --repo "$GITHUB_REPOSITORY"

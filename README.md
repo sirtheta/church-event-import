@@ -9,11 +9,13 @@ Voraussetzungen: WordPress ab 6.0, PHP ab 7.4, Theme Adore Church mit aktivem Pl
 
 ## Einrichten
 
-1. In WordPress unter *Plugins → Installieren → Plugin hochladen* die Datei
-   `church-event-import.zip` wählen, installieren und aktivieren.
-2. In Nextcloud beim Kalender *Teilen* wählen und den öffentlichen Link kopieren.
-3. In WordPress unter *Termin-Import → Einstellungen* den Link einfügen und speichern.
-4. Unter *Einstellungen → Allgemein* prüfen, ob die Zeitzone stimmt (z. B. Zürich).
+1. Die Datei `church-event-import.zip` beim
+   [neusten Release](https://github.com/sirtheta/church-event-import/releases/latest) herunterladen.
+2. In WordPress unter *Plugins → Installieren → Plugin hochladen* die ZIP-Datei
+   wählen, installieren und aktivieren.
+3. In Nextcloud beim Kalender *Teilen* wählen und den öffentlichen Link kopieren.
+4. In WordPress unter *Termin-Import → Einstellungen* den Link einfügen und speichern.
+5. Unter *Einstellungen → Allgemein* prüfen, ob die Zeitzone stimmt (z. B. Zürich).
 
 Wer den Nextcloud-Link kennt, kann den **ganzen** geteilten Kalender lesen, auch
 Termine ohne Schlüsselwort. Für interne Termine besser einen eigenen Kalender führen.
@@ -54,6 +56,15 @@ Desktop-App [EventXMLGenerator](https://github.com/sirtheta/EventXMLGenerator) u
 php tests/run.php                  # Kalender-Logik, ohne WordPress
 python build.py                    # erstellt dist/church-event-import.zip
 ```
+
+### Release
+
+Nach jedem Push auf `main` pflegt [Release Please](https://github.com/googleapis/release-please) einen
+Pull Request mit neuer Version und `CHANGELOG.md`. Wird er gemergt, entsteht das Release mit dem ZIP.
+Die Version folgt aus den Commits: `fix:` erhöht 1.1.0 auf 1.1.1, `feat:` auf 1.2.0, `feat!:` auf 2.0.0.
+Andere Commits wie `docs:` oder `chore:` lösen kein Release aus. Die Versionsnummer nie von Hand ändern.
+
+### Test-WordPress
 
 Test-WordPress mit Theme: `adorechurch.zip` nach `.local/themes/` und
 `adorechurch-core.zip` (im Theme unter `framework/tgm/plugins/`) nach `.local/plugins/`
