@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/sirtheta/church-event-import/compare/v1.1.0...v1.1.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* update the plugin from GitHub releases ([b8c8e60](https://github.com/sirtheta/church-event-import/commit/b8c8e602d52b7b5ec64150e3fe21228efb6f6b83))
+
 ## [1.1.0](https://github.com/sirtheta/church-event-import/compare/v1.0.0...v1.1.0) (2026-12-26)
 
 
